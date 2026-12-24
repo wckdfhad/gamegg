@@ -1,0 +1,339 @@
+use gamegg_core::model::{Avatar, C2S, S2C, Stroke};
+use gamegg_core::{EngineOutput, RoomEngine};
+
+fn parse_out(s: &str) -> EngineOutput {
+    serde_json::from_str(s).expect("valid EngineOutput JSON")
+}
+
+fn parse_s2c(s: &str) -> S2C {
+    serde_json::from_str(s).expect("valid S2C JSON")
+}
+
+fn hello_create(name: &str) -> String {
+    serde_json::to_string(&C2S::Hello {
+        name: name.into(),
+        avatar: Avatar::default(),
+        code: None,
+        create: true,
+        resume: None,
+    })
+    .unwrap()
+}
+
+fn hello_join(name: &str, code: &str) -> String {
+    serde_json::to_string(&C2S::Hello {
+        name: name.into(),
+        avatar: Avatar::default(),
+        code: Some(code.into()),
+        create: false,
+        resume: None,
+    })
+    .unwrap()
+}
+
+fn hello_resume(token: &str) -> String {
+    serde_json::to_string(&C2S::Hello {
+        name: String::new(),
+        avatar: Avatar::default(),
+        code: None,
+        create: false,
+        resume: Some(token.into()),
+    })
+    .unwrap()
+}
+
+#[test]
+fn test_join_resume_and_state_roundtrip() {
+    let mut now = 1_700_000_000_000i64;
+    let mut eng = RoomEngine::new("ABCD", now as f64);
+
+    // Host creates room on conn 1
+    let out1 = parse_out(&eng.handle_c2s(1, &hello_create("Alice"), now as f64));
+    assert!(!out1.should_delete);
+    assert_eq!(out1.messages.len(), 2);
+    let token_alice = match parse_s2c(&out1.messages[0].json) {
+        S2C::Welcome { you, token, code, .. } => {
+            assert_eq!(you, 0);
+            assert_eq!(code, "ABCD");
+            token
+        }
+        other => panic!("expected Welcome, got {:?}", other),
+    };
+
+    // Bob joins on conn 2
+    now += 100;
+    let out2 = parse_out(&eng.handle_c2s(2, &hello_join("Bob", "ABCD"), now as f64));
+    assert_eq!(out2.messages.len(), 3); // Welcome to Bob + Snapshot to Alice + Snapshot to Bob
+    let token_bob = match parse_s2c(&out2.messages[0].json) {
+        S2C::Welcome { you, token, .. } => {
+            assert_eq!(you, 1);
+            token
+        }
+        other => panic!("expected Welcome, got {:?}", other),
+    };
+    assert!(!token_bob.is_empty());
+
+    // Duplicate name rejected
+    let dup = parse_out(&eng.handle_c2s(3, &hello_join("alice", "ABCD"), now as f64));
+    assert!(matches!(parse_s2c(&dup.messages[0].json), S2C::Error { .. }));
+
+    // Export and import state
+    let exported = eng.export_state();
+    let mut eng2 = RoomEngine::import_state(&exported).expect("import_state succeeds");
+
+    // Alice disconnects on conn 1, then resumes on conn 10
+    now += 500;
+    let dc = parse_out(&eng2.on_disconnect(1, now as f64));
+    assert!(dc.next_alarm_ms.is_some()); // disconnect timeout alarm scheduled
+    assert!(!dc.should_delete); // Bob is still connected
+
+    now += 1000;
+    let res = parse_out(&eng2.handle_c2s(10, &hello_resume(&token_alice), now as f64));
+    assert!(matches!(
+        parse_s2c(&res.messages[0].json),
+        S2C::Welcome { you: 0, .. }
+    ));
+
+    // Verify snapshot_for works directly
+    let snap_s2c = parse_s2c(&eng2.snapshot_for(0, now as f64));
+    match snap_s2c {
+        S2C::Snapshot { snap } => {
+            assert_eq!(snap.code, "ABCD");
+            assert_eq!(snap.players.len(), 2);
+            assert!(snap.players[0].connected);
+            assert_eq!(snap.phase_ends_at_ms, None);
+        }
+        other => panic!("expected Snapshot, got {:?}", other),
+    }
+}
+
+#[test]
+fn test_mafia_and_bots_ticking() {
+    let mut now = 1_700_000_000_000i64;
+    let mut eng = RoomEngine::new("MAFA", now as f64);
+    eng.handle_c2s(1, &hello_create("Host"), now as f64);
+
+    // Add 4 bots -> 5 players total
+    for _ in 0..4 {
+        eng.handle_c2s(1, &serde_json::to_string(&C2S::AddBot).unwrap(), now as f64);
+    }
+
+    // Start Mafia
+    let start_out = parse_out(&eng.handle_c2s(
+        1,
+        &serde_json::to_string(&C2S::Start { override_ready: true }).unwrap(),
+        now as f64,
+    ));
+    assert!(start_out.next_alarm_ms.is_some());
+
+    let snap = match parse_s2c(&eng.snapshot_for(0, now as f64)) {
+        S2C::Snapshot { snap } => snap,
+        _ => panic!("expected snapshot"),
+    };
+    assert_eq!(snap.in_game.as_deref(), Some("mafia"));
+    assert!(snap.phase_ends_at_ms.is_some());
+    let mv = snap.mafia.expect("mafia view");
+    assert_eq!(mv.phase, "night");
+
+    // Advance through bot alarms during Night until Discussion starts
+    let mut reached_discussion = false;
+    for _ in 0..20 {
+        let Some(alarm) = eng.next_alarm_ms() else { break };
+        now = (alarm as i64).max(now + 1);
+        eng.tick(now as f64);
+        if let S2C::Snapshot { snap } = parse_s2c(&eng.snapshot_for(0, now as f64)) {
+            if let Some(m) = snap.mafia {
+                if m.phase == "discussion" {
+                    reached_discussion = true;
+                    break;
+                }
+            }
+        }
+    }
+    assert!(reached_discussion, "Mafia should transition from night to discussion");
+
+    // Host skips discussion -> voting
+    let skip_out = parse_out(&eng.handle_c2s(
+        1,
+        &serde_json::to_string(&C2S::SkipDiscussion).unwrap(),
+        now as f64,
+    ));
+    assert!(skip_out.next_alarm_ms.is_some());
+    if let S2C::Snapshot { snap } = parse_s2c(&eng.snapshot_for(0, now as f64)) {
+        assert_eq!(snap.mafia.unwrap().phase, "voting");
+    }
+}
+
+#[test]
+fn test_draw_and_guess_flow() {
+    let mut now = 1_700_000_000_000i64;
+    let mut eng = RoomEngine::new("DRAW", now as f64);
+    eng.handle_c2s(1, &hello_create("Alice"), now as f64);
+    eng.handle_c2s(2, &hello_join("Bob", "DRAW"), now as f64);
+    eng.handle_c2s(
+        1,
+        &serde_json::to_string(&C2S::SetMode { mode: "draw".into() }).unwrap(),
+        now as f64,
+    );
+    eng.handle_c2s(
+        1,
+        &serde_json::to_string(&C2S::Start { override_ready: true }).unwrap(),
+        now as f64,
+    );
+
+    let snap = match parse_s2c(&eng.snapshot_for(0, now as f64)) {
+        S2C::Snapshot { snap } => snap,
+        _ => panic!("expected snapshot"),
+    };
+    let dv = snap.draw.expect("draw view");
+    assert_eq!(dv.phase, "choosing");
+    let drawer_id = dv.drawer.expect("drawer id");
+    let drawer_conn = if drawer_id == 0 { 1 } else { 2 };
+    let guesser_conn = if drawer_id == 0 { 2 } else { 1 };
+
+    // Drawer chooses word 0
+    now += 1000;
+    eng.handle_c2s(
+        drawer_conn,
+        &serde_json::to_string(&C2S::ChooseWord { index: 0 }).unwrap(),
+        now as f64,
+    );
+
+    let drawer_snap = match parse_s2c(&eng.snapshot_for(drawer_id, now as f64)) {
+        S2C::Snapshot { snap } => snap.draw.unwrap(),
+        _ => panic!("expected snapshot"),
+    };
+    assert_eq!(drawer_snap.phase, "drawing");
+    let word = drawer_snap.word.expect("drawer sees word");
+
+    // Drawer adds a stroke
+    now += 500;
+    eng.handle_c2s(
+        drawer_conn,
+        &serde_json::to_string(&C2S::Stroke {
+            stroke: Stroke {
+                c: 0,
+                sz: 1,
+                erase: false,
+                pts: vec![[0.1, 0.1], [0.5, 0.5]],
+            },
+        })
+        .unwrap(),
+        now as f64,
+    );
+
+    // Guesser guesses the word -> everyone guessed -> round_end
+    now += 500;
+    eng.handle_c2s(
+        guesser_conn,
+        &serde_json::to_string(&C2S::Chat { text: word }).unwrap(),
+        now as f64,
+    );
+    let end_snap = match parse_s2c(&eng.snapshot_for(drawer_id, now as f64)) {
+        S2C::Snapshot { snap } => snap.draw.unwrap(),
+        _ => panic!("expected snapshot"),
+    };
+    assert_eq!(end_snap.phase, "round_end");
+    assert!(end_snap.scores.iter().any(|(_, s)| *s > 0));
+}
+
+#[test]
+fn test_telephone_with_bot() {
+    let mut now = 1_700_000_000_000i64;
+    let mut eng = RoomEngine::new("PHNE", now as f64);
+    eng.handle_c2s(1, &hello_create("Alice"), now as f64);
+    eng.handle_c2s(1, &serde_json::to_string(&C2S::AddBot).unwrap(), now as f64);
+    eng.handle_c2s(
+        1,
+        &serde_json::to_string(&C2S::SetMode { mode: "phone".into() }).unwrap(),
+        now as f64,
+    );
+    eng.handle_c2s(
+        1,
+        &serde_json::to_string(&C2S::Start { override_ready: true }).unwrap(),
+        now as f64,
+    );
+
+    // Step 0: prompt
+    eng.handle_c2s(
+        1,
+        &serde_json::to_string(&C2S::PhoneText { text: "A cat on a rocket".into() }).unwrap(),
+        now as f64,
+    );
+    // Tick until bot submits -> moves to draw
+    for _ in 0..5 {
+        if let Some(alarm) = eng.next_alarm_ms() {
+            now = (alarm as i64).max(now + 1);
+            eng.tick(now as f64);
+        }
+        if let S2C::Snapshot { snap } = parse_s2c(&eng.snapshot_for(0, now as f64)) {
+            if snap.phone.as_ref().map(|p| p.phase.as_str()) == Some("draw") {
+                break;
+            }
+        }
+    }
+    let snap = match parse_s2c(&eng.snapshot_for(0, now as f64)) {
+        S2C::Snapshot { snap } => snap.phone.unwrap(),
+        _ => panic!("expected snapshot"),
+    };
+    assert_eq!(snap.phase, "draw");
+
+    // Step 1: draw
+    eng.handle_c2s(
+        1,
+        &serde_json::to_string(&C2S::Stroke {
+            stroke: Stroke {
+                c: 1,
+                sz: 2,
+                erase: false,
+                pts: vec![[0.2, 0.2], [0.8, 0.8]],
+            },
+        })
+        .unwrap(),
+        now as f64,
+    );
+    eng.handle_c2s(1, &serde_json::to_string(&C2S::PhoneDone).unwrap(), now as f64);
+    for _ in 0..5 {
+        if let Some(alarm) = eng.next_alarm_ms() {
+            now = (alarm as i64).max(now + 1);
+            eng.tick(now as f64);
+        }
+        if let S2C::Snapshot { snap } = parse_s2c(&eng.snapshot_for(0, now as f64)) {
+            if snap.phone.as_ref().map(|p| p.phase.as_str()) == Some("describe") {
+                break;
+            }
+        }
+    }
+    let snap2 = match parse_s2c(&eng.snapshot_for(0, now as f64)) {
+        S2C::Snapshot { snap } => snap.phone.unwrap(),
+        _ => panic!("expected snapshot"),
+    };
+    assert_eq!(snap2.phase, "describe");
+
+    // Host can finish after reveal when all rounds complete
+    // Advance remaining steps by ticking alarms
+    for _ in 0..20 {
+        if let Some(alarm) = eng.next_alarm_ms() {
+            now = (alarm as i64).max(now + 1);
+            eng.tick(now as f64);
+        } else {
+            break;
+        }
+    }
+    let snap3 = match parse_s2c(&eng.snapshot_for(0, now as f64)) {
+        S2C::Snapshot { snap } => snap.phone.unwrap(),
+        _ => panic!("expected snapshot"),
+    };
+    assert_eq!(snap3.phase, "reveal");
+
+    eng.handle_c2s(
+        1,
+        &serde_json::to_string(&C2S::RevealFinish).unwrap(),
+        now as f64,
+    );
+    let snap4 = match parse_s2c(&eng.snapshot_for(0, now as f64)) {
+        S2C::Snapshot { snap } => snap.phone.unwrap(),
+        _ => panic!("expected snapshot"),
+    };
+    assert_eq!(snap4.phase, "ended");
+}

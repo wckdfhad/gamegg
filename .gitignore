@@ -1,0 +1,21 @@
+# ---- Rust / WASM build output ----
+/cloudflare/core/target/
+/cloudflare/core/pkg/
+**/*.rs.bk
+
+# ---- Node / Vite / Wrangler ----
+node_modules/
+/cloudflare/web/dist/
+.wrangler/
+
+# ---- Logs ----
+*.log
+
+# ---- Editor / OS junk ----
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+*~
