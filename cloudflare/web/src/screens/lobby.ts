@@ -75,7 +75,7 @@ export function renderLobbyScreen(root: HTMLElement, snap: Snapshot, ctx: LobbyU
   const effN = snap.players.filter((p) => p.is_bot || p.connected).length;
   const setup = computeMafiaSetup(cfg, effN);
 
-  const subtitle = `Party lobby · ${snap.players.length} players · host is ${playerName(snap.players, snap.host)}`;
+  const subtitle = `Party lobby · ${snap.players.length} player${snap.players.length === 1 ? '' : 's'} · host is ${playerName(snap.players, snap.host)}`;
 
   const topbar = renderTopBarHtml({
     code: snap.code,

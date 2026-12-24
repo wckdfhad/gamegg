@@ -39,6 +39,10 @@ export function modeTitle(mode: string): string {
   }
 }
 
+export function formatPaused(p: string): string {
+  return /^paused\b/i.test(p.trim()) ? p : `Paused: ${p}`;
+}
+
 export async function shareOrCopyInvite(
   url: string,
   code: string,

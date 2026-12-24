@@ -8,7 +8,7 @@ import {
 import { renderDrawToolbarHtml } from '../components/draw_toolbar';
 import { renderTopBarHtml } from '../components/header';
 import type { C2S, PhoneView, Snapshot, Stroke } from '../protocol';
-import { escapeHtml, playerName, playerOf } from '../utils';
+import { escapeHtml, formatPaused, playerName, playerOf } from '../utils';
 import type { MobileTab } from './lobby';
 
 export interface PhoneUiContext {
@@ -78,7 +78,7 @@ export function renderPhoneScreen(
 
   const subtitle =
     pv.phase === 'reveal' || pv.phase === 'ended'
-      ? `Cycle ${Math.max(1, pv.cycle)} of ${Math.max(1, pv.rounds)} · ${nChains} chain(s)`
+      ? `Cycle ${Math.max(1, pv.cycle)} of ${Math.max(1, pv.rounds)} · ${nChains} chain${nChains === 1 ? '' : 's'}`
       : `Step ${pv.step + 1} of ${Math.max(1, pv.total_steps)} · Cycle ${Math.max(1, pv.cycle)} of ${Math.max(1, pv.rounds)}`;
 
   const topbar = renderTopBarHtml({
@@ -197,7 +197,7 @@ export function renderPhoneScreen(
         <canvas id="phone-draw-canvas" class="draw-canvas" style="touch-action:none"></canvas>
       </div>
 
-      ${canDraw ? renderDrawToolbarHtml(ctx.tool, true) : ''}
+      ${canDraw ? renderDrawToolbarHtml(ctx.tool, true, ctx.localStrokes.length > 0) : ''}
 
       <div class="phone-submit-row">
         <button type="button" class="btn ${pv.you_submitted ? 'btn-good' : 'btn-primary'} btn-lg" data-action="phone-done" ${paused ? 'disabled' : ''}>
@@ -245,7 +245,7 @@ export function renderPhoneScreen(
 
   const centerHtml = `
     <section class="panel col-center ${ctx.mobileTab === 'game' ? 'is-mobile-active' : ''}">
-      ${paused ? `<div class="banner banner-warn"><strong>Game paused:</strong> ${escapeHtml(paused)}</div>` : ''}
+      ${paused ? `<div class="banner banner-warn"><strong>${escapeHtml(formatPaused(paused))}</strong></div>` : ''}
       ${centerBody}
     </section>
   `;

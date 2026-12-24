@@ -429,11 +429,19 @@ function connectResume(): void {
   });
 }
 
+let lastViewKey = '';
+
 function render(): void {
   // Preserve scroll positions and active text input focus & value across snapshot re-renders
-  const winScrollY = window.scrollY;
+  const snap = state.snap;
+  const viewKey = `${snap?.in_game ?? 'welcome'}:${snap?.phase_seq ?? 0}:${snap?.mafia?.phase_seq ?? snap?.draw?.phase_seq ?? snap?.phone?.phase_seq ?? 0}:${snap?.phone?.reveal_index ?? 0}`;
+  const sameView = viewKey === lastViewKey;
+  lastViewKey = viewKey;
+
+  const winScrollY = sameView ? window.scrollY : 0;
   const scrollSelectors = ['.col-players', '.col-center', '.col-chat', '.settings-scroll', '.mafia-player-grid', '.player-list'];
   const savedScrolls = scrollSelectors.map((sel) => {
+    if (!sameView) return 0;
     const el = appRoot.querySelector<HTMLElement>(sel);
     return el ? el.scrollTop : 0;
   });
@@ -444,7 +452,6 @@ function render(): void {
   const selStart = activeId ? active!.selectionStart : null;
   const selEnd = activeId ? active!.selectionEnd : null;
 
-  const snap = state.snap;
   if (snap?.in_game === 'draw' && snap.draw && snap.draw.phase === 'drawing' && activeDraw) {
     const dv = snap.draw;
     const drawKey = `${dv.phase}:${dv.phase_seq}:${state.mobileTab}:${state.drawerOpen}:${dv.paused ?? ''}:${dv.you_guessed}:${state.drawTool.color}:${state.drawTool.size}:${state.drawTool.eraser}:${state.drawTool.bucket}:${state.drawTool.customHex ?? ''}`;
@@ -624,16 +631,14 @@ function render(): void {
   }
   renderModals();
 
-  // Restore scroll positions
+  // Restore scroll positions (or reset to 0 on view/phase change)
   scrollSelectors.forEach((sel, i) => {
     const el = appRoot.querySelector<HTMLElement>(sel);
-    if (el && savedScrolls[i] > 0) {
-      el.scrollTop = savedScrolls[i];
+    if (el) {
+      el.scrollTop = sameView ? savedScrolls[i] : 0;
     }
   });
-  if (winScrollY > 0) {
-    window.scrollTo(0, winScrollY);
-  }
+  window.scrollTo(0, winScrollY);
 
   // Restore active input focus & caret if still present
   if (activeId) {

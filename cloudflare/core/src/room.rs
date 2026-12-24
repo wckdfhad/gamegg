@@ -1051,6 +1051,10 @@ impl Room {
         self.sync_phone_timers();
         if self.sync_seq != prev_seq {
             self.dirty = true;
+            if !self.game_finished() && self.paused.is_none() {
+                tick_bots(self, now);
+            }
+            return;
         }
         if self.game_finished() || self.paused.is_some() {
             return;

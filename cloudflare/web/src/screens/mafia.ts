@@ -8,7 +8,7 @@ import {
   type MafiaView,
   type Snapshot,
 } from '../protocol';
-import { escapeHtml, playerName, playerOf } from '../utils';
+import { escapeHtml, formatPaused, playerName, playerOf } from '../utils';
 import type { MobileTab } from './lobby';
 
 export interface MafiaUiContext {
@@ -188,7 +188,7 @@ export function renderMafiaScreen(root: HTMLElement, snap: Snapshot, mv: MafiaVi
     <section class="panel col-center ${ctx.mobileTab === 'game' ? 'is-mobile-active' : ''}">
       ${
         paused
-          ? `<div class="banner banner-warn"><strong>Game paused:</strong> ${escapeHtml(paused)}</div>`
+          ? `<div class="banner banner-warn"><strong>${escapeHtml(formatPaused(paused))}</strong></div>`
           : `<div class="phase-banner">
               <div class="phase-banner-title">${escapeHtml(phaseTitle(mv))}</div>
               <div class="phase-banner-desc">
@@ -370,7 +370,7 @@ export function renderMafiaScreen(root: HTMLElement, snap: Snapshot, mv: MafiaVi
   } else {
     let msgs: ChatMsg[] = mv.chat;
     let canSend = mv.chat_allowed && !paused;
-    let placeholder = mv.chat_allowed ? 'Say something to the town…' : 'Public chat is closed right now';
+    let placeholder = mv.chat_allowed ? 'Say something to the town…' : 'Public chat closed at night';
     if (activeTab === 'mafia') {
       msgs = mv.mafia_chat;
       canSend = mv.can_side_chat_mafia && !paused;

@@ -1,7 +1,7 @@
 import type { DrawToolState } from '../canvas';
 import { DRAW_PALETTE } from '../protocol';
 
-export function renderDrawToolbarHtml(tool: DrawToolState, enabled: boolean): string {
+export function renderDrawToolbarHtml(tool: DrawToolState, enabled: boolean, canUndo = true): string {
   const swatches = DRAW_PALETTE.map((hex, idx) => {
     const active = !tool.eraser && !tool.customHex && tool.color === idx;
     return `<button
@@ -42,7 +42,7 @@ export function renderDrawToolbarHtml(tool: DrawToolState, enabled: boolean): st
         <button type="button" class="btn btn-tool ${!tool.eraser && tool.size >= 2 ? 'is-active' : ''}" data-action="tool-size" data-size="2" ${enabled ? '' : 'disabled'}>Thick</button>
       </div>
       <div class="toolbar-group">
-        <button type="button" class="btn btn-tool" data-action="canvas-undo" title="Undo (Ctrl+Z)" ${enabled ? '' : 'disabled'}>Undo</button>
+        <button type="button" class="btn btn-tool" data-action="canvas-undo" title="Undo (Ctrl+Z)" ${enabled && canUndo ? '' : 'disabled'}>Undo</button>
         <button type="button" class="btn btn-tool" data-action="canvas-redo" title="Redo (Ctrl+Y)" ${enabled ? '' : 'disabled'}>Redo</button>
         <button type="button" class="btn btn-tool btn-tool-danger" data-action="canvas-clear" ${enabled ? '' : 'disabled'}>Clear</button>
       </div>

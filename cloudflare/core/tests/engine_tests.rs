@@ -556,3 +556,78 @@ fn test_disconnect_no_auto_pause_and_fill_hex_stroke() {
     assert_eq!(draw_snap.strokes[0].pts, vec![[0.42, 0.55]]);
 }
 
+#[test]
+fn test_draw_bot_broadcasts_strokes_and_phone_incoming_preserved() {
+    // 1. Draw bot drawer broadcasts strokes via EngineOutput on tick()
+    let mut now = 1_700_000_000_000i64;
+    let mut eng = RoomEngine::new("BOTD", now as f64);
+    eng.handle_c2s(1, &hello_create("Alice"), now as f64);
+    eng.handle_c2s(1, &serde_json::to_string(&C2S::AddBot).unwrap(), now as f64);
+    eng.handle_c2s(1, &serde_json::to_string(&C2S::SetMode { mode: "draw".into() }).unwrap(), now as f64);
+    eng.handle_c2s(1, &serde_json::to_string(&C2S::Start { override_ready: true }).unwrap(), now as f64);
+
+    // If Alice happens to be drawer, choose word so turn 2 has bot as drawer; or advance to drawing with bot
+    let mut bot_drew_broadcast = false;
+    for _ in 0..40 {
+        let snap = match parse_s2c(&eng.snapshot_for(0, now as f64)) {
+            S2C::Snapshot { snap } => snap,
+            _ => panic!("expected snapshot"),
+        };
+        if let Some(dv) = snap.draw {
+            if dv.phase == "choosing" && dv.you_are_drawer {
+                eng.handle_c2s(1, &serde_json::to_string(&C2S::ChooseWord { index: 0 }).unwrap(), now as f64);
+            }
+        }
+        let Some(alarm) = eng.next_alarm_ms() else { break };
+        now = (alarm as i64).max(now + 1);
+        let out = parse_out(&eng.tick(now as f64));
+        for m in &out.messages {
+            if let S2C::Snapshot { snap } = parse_s2c(&m.json) {
+                if let Some(dv) = snap.draw {
+                    if dv.drawer == Some(1) && !dv.strokes.is_empty() {
+                        bot_drew_broadcast = true;
+                    }
+                }
+            }
+        }
+        if bot_drew_broadcast {
+            break;
+        }
+    }
+    assert!(bot_drew_broadcast, "Draw bot should broadcast strokes on tick()");
+
+    // 2. Telephone incoming_for keeps prompt_text/received_drawing after submit
+    let mut pnow = 1_700_000_000_000i64;
+    let mut peng = RoomEngine::new("PHN2", pnow as f64);
+    peng.handle_c2s(1, &hello_create("Alice"), pnow as f64);
+    peng.handle_c2s(2, &hello_join("Bob", "PHN2"), pnow as f64);
+    peng.handle_c2s(1, &serde_json::to_string(&C2S::SetMode { mode: "phone".into() }).unwrap(), pnow as f64);
+    peng.handle_c2s(1, &serde_json::to_string(&C2S::Start { override_ready: true }).unwrap(), pnow as f64);
+
+    // Step 0: both submit prompts -> Step 1 (draw)
+    peng.handle_c2s(1, &serde_json::to_string(&C2S::PhoneText { text: "Alice prompt".into() }).unwrap(), pnow as f64);
+    peng.handle_c2s(2, &serde_json::to_string(&C2S::PhoneText { text: "Bob prompt".into() }).unwrap(), pnow as f64);
+
+    // Alice submits drawing first (Bob hasn't submitted yet) -> Alice must still see incoming prompt_text!
+    peng.handle_c2s(1, &serde_json::to_string(&C2S::PhoneDone).unwrap(), pnow as f64);
+    let alice_step1 = match parse_s2c(&peng.snapshot_for(0, pnow as f64)) {
+        S2C::Snapshot { snap } => snap.phone.unwrap(),
+        _ => panic!("expected snapshot"),
+    };
+    assert_eq!(alice_step1.phase, "draw");
+    assert!(alice_step1.you_submitted);
+    assert!(alice_step1.prompt_text.is_some(), "prompt_text should remain visible after PhoneDone");
+
+    // Bob submits drawing -> Step 2 (describe)
+    peng.handle_c2s(2, &serde_json::to_string(&C2S::PhoneDone).unwrap(), pnow as f64);
+    // Alice submits description first -> Alice must still see received_drawing!
+    peng.handle_c2s(1, &serde_json::to_string(&C2S::PhoneText { text: "A cool drawing".into() }).unwrap(), pnow as f64);
+    let alice_step2 = match parse_s2c(&peng.snapshot_for(0, pnow as f64)) {
+        S2C::Snapshot { snap } => snap.phone.unwrap(),
+        _ => panic!("expected snapshot"),
+    };
+    assert_eq!(alice_step2.phase, "describe");
+    assert!(alice_step2.you_submitted);
+    assert!(alice_step2.received_drawing.is_some(), "received_drawing should remain visible after PhoneText");
+}
+

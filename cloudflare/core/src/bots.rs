@@ -189,6 +189,7 @@ fn tick_draw(room: &mut Room, now: i64) {
     for (id, _) in &bots {
         room.bot_plan.entry(*id).or_default();
     }
+    let mut dirty = false;
     let Some(Game::Draw(g)) = room.game.as_mut() else { return };
     match g.phase {
         DrawPhase::Choosing => {
@@ -204,6 +205,7 @@ fn tick_draw(room: &mut Room, now: i64) {
                             room.phase_ms = g.phase_ms;
                             room.remaining_ms = g.phase_ms;
                             pl.done = true;
+                            dirty = true;
                         }
                     }
                 }
@@ -223,6 +225,7 @@ fn tick_draw(room: &mut Room, now: i64) {
                             if g.strokes.len() < 700 {
                                 g.strokes.push(StrokeRec { owner: drawer, stroke: s });
                                 g.stroke_seq += 1;
+                                dirty = true;
                             }
                             pl.next_stroke_at = now + (rem / 14).max(25);
                         }
@@ -245,11 +248,13 @@ fn tick_draw(room: &mut Room, now: i64) {
                     let wrong = DRAW_WORDS[room.rng.below(DRAW_WORDS.len())];
                     if !g.word.is_empty() && normalize_guess(wrong) != normalize_guess(&g.word) {
                         g.handle_chat(id, name, wrong, &names, &mut room.rng);
+                        dirty = true;
                     }
                 }
                 if now >= pl.guess_at && !g.word.is_empty() {
                     let frac_left = (room.remaining_ms.max(0) as f32) / (room.phase_ms.max(1) as f32);
                     g.accept_guess_at(id, name, &names, frac_left);
+                    dirty = true;
                     if let Some(pl) = room.bot_plan.get_mut(&id) {
                         pl.guess_at = i64::MAX;
                     }
@@ -261,6 +266,9 @@ fn tick_draw(room: &mut Room, now: i64) {
             }
         }
         DrawPhase::RoundEnd | DrawPhase::Ended => {}
+    }
+    if dirty {
+        room.dirty = true;
     }
 }
 

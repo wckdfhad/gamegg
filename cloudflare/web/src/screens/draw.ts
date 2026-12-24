@@ -4,7 +4,7 @@ import { renderChatBoxHtml, scrollChatToBottom } from '../components/chat';
 import { renderDrawToolbarHtml } from '../components/draw_toolbar';
 import { renderTopBarHtml } from '../components/header';
 import type { C2S, DrawView, Snapshot } from '../protocol';
-import { escapeHtml, playerName, playerOf } from '../utils';
+import { escapeHtml, formatPaused, playerName, playerOf } from '../utils';
 import type { MobileTab } from './lobby';
 
 export interface DrawUiContext {
@@ -131,7 +131,7 @@ export function renderDrawScreen(
         <div class="phase-banner-desc">
           ${
             paused
-              ? `Paused: ${escapeHtml(paused)}`
+              ? escapeHtml(formatPaused(paused))
               : dv.phase === 'choosing'
               ? dv.you_are_drawer
                 ? 'Pick one of the 3 words below to start drawing!'
@@ -139,7 +139,7 @@ export function renderDrawScreen(
               : dv.phase === 'drawing'
               ? dv.you_are_drawer
                 ? `You are drawing "${escapeHtml((dv.word ?? '').toUpperCase())}" — ${dv.guessed.length}/${Math.max(1, snap.players.length - 1)} guessed`
-                : `${escapeHtml(drawerName)} is drawing — ${dv.guessed.length}/${Math.max(1, snap.players.length - 1)} guessed${dv.you_guessed ? ' (you got it ✓)' : ''}`
+                : `${escapeHtml(drawerName)} is drawing — ${dv.guessed.length}/${Math.max(1, snap.players.length - 1)} guessed${dv.you_guessed ? ' (you got it ✓)' : dv.word_hint ? ` · Word: ${escapeHtml(dv.word_hint)} (${dv.word_len})` : ''}`
               : dv.phase === 'round_end'
               ? `The word was "${escapeHtml((dv.last_word ?? dv.word ?? '').toUpperCase())}" · Next turn starts soon.`
               : 'Game over — host can press Play Again.'
@@ -175,7 +175,7 @@ export function renderDrawScreen(
         }
       </div>
 
-      ${canDraw ? renderDrawToolbarHtml(ctx.tool, true) : ''}
+      ${canDraw ? renderDrawToolbarHtml(ctx.tool, true, dv.strokes.length > 0) : ''}
 
       <div class="draw-chat-wrap">
         <div class="panel-head">

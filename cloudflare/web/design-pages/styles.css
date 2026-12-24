@@ -2159,3 +2159,75 @@ html{scroll-behavior:smooth}
     min-height: 250px;
   }
 }
+
+
+/* ================= QA LAYOUT POLISH (DESKTOP + MOBILE) ================= */
+.word-display {
+  white-space: nowrap;
+  font-size: clamp(15px, 1.8vw, 22px);
+}
+.canvas-stage {
+  max-height: 330px;
+}
+.draw-toolbar .swatch-btn {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+}
+.draw-toolbar .swatch-btn::after {
+  inset: 3px;
+}
+.draw-toolbar .color-wheel-wrap {
+  width: 26px;
+  height: 26px;
+}
+
+@media (max-width: 767px) {
+  .app-shell {
+    height: var(--vvh);
+    overflow: hidden;
+  }
+  .topbar {
+    height: auto;
+    min-height: 52px;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  .topbar-left {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .topbar-right {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: 100%;
+  }
+  .topbar-right .btn,
+  .topbar-right .room-pill,
+  .topbar-right .timer-pill {
+    min-height: 36px;
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+  .three-col-layout {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    padding: 8px;
+    padding-bottom: 64px;
+  }
+  .col-players.is-mobile-active,
+  .col-center.is-mobile-active,
+  .col-chat.is-mobile-active {
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .col-chat.is-mobile-active {
+    overflow: hidden;
+  }
+}

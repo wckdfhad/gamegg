@@ -347,7 +347,7 @@ impl PhoneGame {
             return None;
         }
         let c = self.chain_index_for(viewer, self.step)?;
-        self.chains.get(c)?.last()
+        self.chains.get(c)?.get(self.step as usize - 1)
     }
 
     pub fn your_submission_text(&self, viewer: u32) -> Option<String> {
