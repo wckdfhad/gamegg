@@ -1981,7 +1981,11 @@ html{scroll-behavior:smooth}
             </div>
 
             <div class="draw-toolbar">
-<div class="toolbar-group shapes"><button type="button" class="btn btn-tool" data-shape="pen" aria-label="pen" title="pen">Pen</button><button type="button" class="btn btn-tool" data-shape="line" aria-label="line" title="line">╱</button><button type="button" class="btn btn-tool" data-shape="rect" aria-label="rect" title="rect">▭</button><button type="button" class="btn btn-tool" data-shape="circle" aria-label="circle" title="circle">◯</button><button type="button" class="btn btn-tool" data-shape="triangle" aria-label="triangle" title="triangle">△</button></div>
+              <div class="toolbar-group">
+                <button type="button" class="btn btn-tool is-active">Pen</button>
+                <button type="button" class="btn btn-tool">Bucket</button>
+                <button type="button" class="btn btn-tool">Eraser</button>
+              </div>
               <div class="toolbar-group">
                 <button type="button" class="swatch-btn is-active" style="--swatch:#1B1D2A"></button>
                 <button type="button" class="swatch-btn" style="--swatch:#E5484D"></button>
@@ -1989,14 +1993,23 @@ html{scroll-behavior:smooth}
                 <button type="button" class="swatch-btn" style="--swatch:#30A46C"></button>
                 <button type="button" class="swatch-btn" style="--swatch:#3E8BFF"></button>
                 <button type="button" class="swatch-btn" style="--swatch:#8E4EC6"></button>
+                <button type="button" class="swatch-btn" style="--swatch:#FFFFFF"></button>
+                <button type="button" class="swatch-btn" style="--swatch:#8B5E3C"></button>
+                <button type="button" class="swatch-btn" style="--swatch:#FF5D8F"></button>
+                <button type="button" class="swatch-btn" style="--swatch:#22D3EE"></button>
+                <button type="button" class="swatch-btn" style="--swatch:#A3E635"></button>
+                <button type="button" class="swatch-btn" style="--swatch:#6E7391"></button>
+                <label class="color-wheel-wrap" title="Custom color">
+                  <input type="color" class="color-wheel-input" value="#1B1D2A" aria-label="Custom color picker" />
+                </label>
               </div>
               <div class="toolbar-group">
                 <button type="button" class="btn btn-tool is-active">Thin</button>
                 <button type="button" class="btn btn-tool">Thick</button>
-                <button type="button" class="btn btn-tool">Eraser</button>
               </div>
               <div class="toolbar-group">
                 <button type="button" class="btn btn-tool">Undo</button>
+                <button type="button" class="btn btn-tool">Redo</button>
                 <button type="button" class="btn btn-tool btn-tool-danger">Clear</button>
               </div>
             </div>
