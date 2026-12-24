@@ -305,17 +305,16 @@ window.addEventListener('keydown', (ev) => {
   if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
   const isMod = ev.ctrlKey || ev.metaKey;
-  if (!isMod) return;
   const k = ev.key.toLowerCase();
-  const isUndo = k === 'z' && !ev.shiftKey;
-  const isRedo = k === 'y' || (k === 'z' && ev.shiftKey);
+  const isUndo = (isMod && k === 'z' && !ev.shiftKey) || (!isMod && !ev.altKey && k === 'q');
+  const isRedo = (isMod && (k === 'y' || (k === 'z' && ev.shiftKey))) || (!isMod && !ev.altKey && k === 'e');
   if (!isUndo && !isRedo) return;
 
   const snap = state.snap;
   if (snap?.in_game === 'draw' && snap.draw && snap.draw.can_draw && !snap.draw.paused) {
     ev.preventDefault();
     net.send({ t: isUndo ? 'undo_stroke' : 'redo_stroke' });
-  } else if (snap?.in_game === 'phone' && snap.phone && snap.phone.phase === 'draw' && !snap.phone.paused) {
+  } else if (snap?.in_game === 'phone' && snap.phone && snap.phone.phase === 'step' && snap.phone.step % 2 === 1 && !snap.phone.paused) {
     ev.preventDefault();
     if (isUndo && state.phoneLocalStrokes.length > 0) {
       const last = state.phoneLocalStrokes[state.phoneLocalStrokes.length - 1];
