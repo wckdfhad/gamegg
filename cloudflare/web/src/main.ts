@@ -457,6 +457,8 @@ function render(): void {
     const drawKey = `${dv.phase}:${dv.phase_seq}:${state.mobileTab}:${state.drawerOpen}:${dv.paused ?? ''}:${dv.you_guessed}:${state.drawTool.color}:${state.drawTool.size}:${state.drawTool.eraser}:${state.drawTool.bucket}:${state.drawTool.customHex ?? ''}`;
     if (activeDraw.key === drawKey) {
       activeDraw.handle.update(dv.strokes, dv.can_draw && !dv.paused);
+      const undoBtn = document.querySelector<HTMLButtonElement>('[data-action="canvas-undo"]');
+      if (undoBtn) undoBtn.disabled = dv.strokes.length === 0;
       const chatList = document.getElementById('draw-chat-list');
       if (chatList) {
         chatList.innerHTML = renderChatMessagesHtml(dv.chat, snap.you);

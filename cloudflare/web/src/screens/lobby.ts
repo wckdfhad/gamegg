@@ -165,7 +165,7 @@ export function renderLobbyScreen(root: HTMLElement, snap: Snapshot, ctx: LobbyU
     settingsHtml = `
       <div class="panel-inset setup-summary">
         <div class="setup-summary-head">
-          <span class="eyebrow">ROLE SETUP FOR ${effN} PLAYERS</span>
+          <span class="eyebrow">ROLE SETUP FOR ${effN} ${effN === 1 ? 'PLAYER' : 'PLAYERS'}</span>
           <span class="setup-mode-tag">${cfg.preset_custom ? 'Custom' : 'Recommended preset'}</span>
         </div>
         <div class="setup-summary-text">${escapeHtml(setup.summary)}</div>

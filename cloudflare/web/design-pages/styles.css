@@ -2184,6 +2184,10 @@ html{scroll-behavior:smooth}
 }
 
 @media (max-width: 767px) {
+  body:has(.app-shell) {
+    height: var(--vvh);
+    overflow: hidden;
+  }
   .app-shell {
     height: var(--vvh);
     overflow: hidden;
