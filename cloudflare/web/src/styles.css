@@ -1397,7 +1397,6 @@ textarea {
   display: grid;
   place-items: center;
   padding: 16px;
-  overflow-y: auto;
 }
 .word-picker-card {
   background: var(--panel);
@@ -1413,25 +1412,6 @@ textarea {
   flex-direction: column;
   gap: 8px;
   margin-top: 12px;
-}
-@media (max-width: 767px) {
-  .canvas-stage:has(.word-picker-card) {
-    min-height: 240px;
-  }
-  .canvas-overlay {
-    padding: 8px;
-  }
-  .word-picker-card {
-    padding: 12px;
-  }
-  .word-choices {
-    gap: 6px;
-    margin-top: 8px;
-  }
-  .word-choices .btn-lg {
-    min-height: 44px;
-    padding: 6px 12px;
-  }
 }
 .canvas-wait-pill {
   background: var(--panel);
@@ -2098,4 +2078,45 @@ html{scroll-behavior:smooth}
 }
 .col-center {
   overflow-y: auto;
+}
+
+/* ================= SCORE RANKS, MAFIA EVENTS & MOBILE FIT ================= */
+.score-rank {
+  min-width: 26px;
+  font: 700 13px var(--mono, monospace);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.mafia-events-box {
+  margin-bottom: 10px;
+  flex-shrink: 0;
+  padding: 10px 12px;
+}
+.mafia-events-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  max-height: 92px;
+  overflow-y: auto;
+}
+@media (max-width: 767px) {
+  .three-col-layout {
+    overflow: hidden;
+    padding: 8px;
+    padding-bottom: 66px;
+  }
+  .col-players.is-mobile-active,
+  .col-center.is-mobile-active,
+  .col-chat.is-mobile-active {
+    height: calc(var(--vvh) - 134px);
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .col-chat.is-mobile-active {
+    overflow: hidden;
+  }
+  .draw-center.is-mobile-active .canvas-stage {
+    max-height: 36vh;
+  }
 }

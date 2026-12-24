@@ -81,11 +81,14 @@ fn test_join_resume_and_state_roundtrip() {
     let exported = eng.export_state();
     let mut eng2 = RoomEngine::import_state(&exported).expect("import_state succeeds");
 
-    // Alice disconnects on conn 1, then resumes on conn 10
+    // Alice disconnects on conn 1, stays seated across long idle, then resumes on conn 10
     now += 500;
     let dc = parse_out(&eng2.on_disconnect(1, now as f64));
-    assert!(dc.next_alarm_ms.is_some()); // disconnect timeout alarm scheduled
+    assert!(dc.next_alarm_ms.is_none()); // no disconnect timeout alarm
     assert!(!dc.should_delete); // Bob is still connected
+
+    now += 120_000;
+    eng2.tick(now as f64);
 
     now += 1000;
     let res = parse_out(&eng2.handle_c2s(10, &hello_resume(&token_alice), now as f64));
@@ -455,5 +458,55 @@ fn test_pause_resume_leave_and_shape_strokes() {
         _ => panic!("expected snapshot"),
     };
     assert!(after_leave.paused.is_some());
+}
+
+#[test]
+fn test_redo_stroke_and_no_disconnect_timeout() {
+    let mut now = 1_700_000_000_000i64;
+    let mut eng = RoomEngine::new("REDO", now as f64);
+    eng.handle_c2s(1, &hello_create("Alice"), now as f64);
+    eng.handle_c2s(2, &hello_join("Bob", "REDO"), now as f64);
+    eng.handle_c2s(1, &serde_json::to_string(&C2S::SetMode { mode: "draw".into() }).unwrap(), now as f64);
+    eng.handle_c2s(1, &serde_json::to_string(&C2S::Start { override_ready: true }).unwrap(), now as f64);
+
+    let drawer_id = match parse_s2c(&eng.snapshot_for(0, now as f64)) {
+        S2C::Snapshot { snap } => snap.draw.unwrap().drawer.unwrap(),
+        _ => panic!("expected snapshot"),
+    };
+    let drawer_conn = if drawer_id == 0 { 1 } else { 2 };
+    eng.handle_c2s(drawer_conn, &serde_json::to_string(&C2S::ChooseWord { index: 0 }).unwrap(), now as f64);
+
+    // Draw two strokes, undo one, redo it, undo again, draw new stroke (clears redo)
+    let s1 = Stroke { c: 0, sz: 1, erase: false, pts: vec![[0.1, 0.1], [0.2, 0.2]] };
+    let s2 = Stroke { c: 1, sz: 2, erase: false, pts: vec![[0.3, 0.3], [0.4, 0.4]] };
+    let s3 = Stroke { c: 2, sz: 1, erase: false, pts: vec![[0.5, 0.5], [0.6, 0.6]] };
+    eng.handle_c2s(drawer_conn, &serde_json::to_string(&C2S::Stroke { stroke: s1 }).unwrap(), now as f64);
+    eng.handle_c2s(drawer_conn, &serde_json::to_string(&C2S::Stroke { stroke: s2.clone() }).unwrap(), now as f64);
+    eng.handle_c2s(drawer_conn, &serde_json::to_string(&C2S::UndoStroke).unwrap(), now as f64);
+
+    let after_undo = match parse_s2c(&eng.snapshot_for(drawer_id, now as f64)) {
+        S2C::Snapshot { snap } => snap.draw.unwrap(),
+        _ => panic!("expected snapshot"),
+    };
+    assert_eq!(after_undo.strokes.len(), 1);
+
+    eng.handle_c2s(drawer_conn, &serde_json::to_string(&C2S::RedoStroke).unwrap(), now as f64);
+    let after_redo = match parse_s2c(&eng.snapshot_for(drawer_id, now as f64)) {
+        S2C::Snapshot { snap } => snap.draw.unwrap(),
+        _ => panic!("expected snapshot"),
+    };
+    assert_eq!(after_redo.strokes.len(), 2);
+    assert_eq!(after_redo.strokes[1], s2);
+
+    // Undo then new stroke clears redo stack
+    eng.handle_c2s(drawer_conn, &serde_json::to_string(&C2S::UndoStroke).unwrap(), now as f64);
+    eng.handle_c2s(drawer_conn, &serde_json::to_string(&C2S::Stroke { stroke: s3.clone() }).unwrap(), now as f64);
+    eng.handle_c2s(drawer_conn, &serde_json::to_string(&C2S::RedoStroke).unwrap(), now as f64);
+    let after_clear_redo = match parse_s2c(&eng.snapshot_for(drawer_id, now as f64)) {
+        S2C::Snapshot { snap } => snap.draw.unwrap(),
+        _ => panic!("expected snapshot"),
+    };
+    assert_eq!(after_clear_redo.strokes.len(), 2);
+    assert_eq!(after_clear_redo.strokes[1], s3);
 }
 

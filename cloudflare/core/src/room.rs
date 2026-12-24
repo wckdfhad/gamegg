@@ -181,11 +181,7 @@ impl Room {
         }
     }
     pub fn should_be_deleted(&self) -> bool {
-        if self.in_lobby() {
-            !self.players.iter().any(|p| !p.is_bot)
-        } else {
-            !self.players.iter().any(|p| !p.is_bot && (p.connected || (!p.inactive && p.disconnect_at.is_some())))
-        }
+        !self.players.iter().any(|p| !p.is_bot)
     }
 
     pub fn sys_chat(&mut self, text: impl Into<String>, channel: &str) {
@@ -657,6 +653,21 @@ impl Room {
                 self.dirty = true;
                 Ok(())
             }
+            C2S::RedoStroke => {
+                if !active {
+                    return Err("You are inactive — actions are disabled.".into());
+                }
+                if self.paused.is_some() {
+                    return Err("The game is paused.".into());
+                }
+                match &mut self.game {
+                    Some(Game::Draw(g)) => g.redo(pid)?,
+                    Some(Game::Phone(g)) => g.redo_stroke(pid)?,
+                    _ => return Err("There is nothing to redo right now.".into()),
+                }
+                self.dirty = true;
+                Ok(())
+            }
             C2S::ClearCanvas => {
                 if !active {
                     return Err("You are inactive — actions are disabled.".into());
@@ -1030,42 +1041,7 @@ impl Room {
         let dt = (now - self.last_tick_ms).max(0);
         self.last_tick_ms = now;
 
-        let dc_ms = self.scale_ms(self.cfg.disconnect_secs as i64 * 1000);
-        let lobby = self.in_lobby();
-        let mut removed: Vec<(u32, String)> = Vec::new();
-        let mut inactivated: Vec<(u32, String)> = Vec::new();
-        for p in self.players.iter_mut() {
-            if p.is_bot || p.connected {
-                continue;
-            }
-            if let Some(t) = p.disconnect_at {
-                if now - t >= dc_ms {
-                    p.disconnect_at = None;
-                    if lobby {
-                        removed.push((p.id, p.name.clone()));
-                    } else if !p.inactive {
-                        p.inactive = true;
-                        inactivated.push((p.id, p.name.clone()));
-                    }
-                }
-            }
-        }
-        let any_removed = !removed.is_empty();
-        let any_inactive = !inactivated.is_empty();
-        for (id, name) in removed {
-            self.players.retain(|p| p.id != id);
-            self.sys_chat(format!("{} timed out and was removed.", name), "party");
-        }
-        for (_, name) in &inactivated {
-            self.sys_chat(format!("{} timed out and is now inactive — missed actions count as no action.", name), "public");
-        }
-        if any_inactive {
-            self.dirty = true;
-        }
-        if any_removed {
-            self.migrate_host();
-        }
-        if lobby {
+        if self.in_lobby() {
             return;
         }
         self.migrate_host();
@@ -1111,15 +1087,6 @@ impl Room {
                 None => t,
             });
         };
-
-        let dc_ms = self.scale_ms(self.cfg.disconnect_secs as i64 * 1000);
-        for p in &self.players {
-            if !p.is_bot && !p.connected {
-                if let Some(t) = p.disconnect_at {
-                    consider(t + dc_ms);
-                }
-            }
-        }
 
         if self.has_active_timer() {
             consider(self.last_tick_ms + self.remaining_ms.max(0));

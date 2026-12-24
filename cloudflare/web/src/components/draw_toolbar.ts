@@ -46,7 +46,8 @@ export function renderDrawToolbarHtml(tool: DrawToolState, enabled: boolean): st
         <button type="button" class="btn btn-tool ${tool.eraser ? 'is-active' : ''}" data-action="tool-eraser" ${enabled ? '' : 'disabled'}>Eraser</button>
       </div>
       <div class="toolbar-group">
-        <button type="button" class="btn btn-tool" data-action="canvas-undo" ${enabled ? '' : 'disabled'}>Undo</button>
+        <button type="button" class="btn btn-tool" data-action="canvas-undo" title="Undo (Ctrl+Z)" ${enabled ? '' : 'disabled'}>Undo</button>
+        <button type="button" class="btn btn-tool" data-action="canvas-redo" title="Redo (Ctrl+Y)" ${enabled ? '' : 'disabled'}>Redo</button>
         <button type="button" class="btn btn-tool btn-tool-danger" data-action="canvas-clear" ${enabled ? '' : 'disabled'}>Clear</button>
       </div>
     </div>

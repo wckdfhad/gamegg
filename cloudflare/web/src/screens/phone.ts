@@ -25,6 +25,7 @@ export interface PhoneUiContext {
   onToolChange: (tool: DrawToolState) => void;
   onLocalStroke: (stroke: Stroke) => void;
   onUndoLocal: () => void;
+  onRedoLocal: () => void;
   onClearLocal: () => void;
   onTextDraft: (text: string) => void;
   onShareLink: () => void;
@@ -189,6 +190,7 @@ export function renderPhoneScreen(
         <div class="phase-banner-title">Draw: "${escapeHtml(pv.prompt_text ?? '…')}"</div>
         <div class="phase-banner-desc">
           ${pv.you_submitted ? 'Marked done! You can keep tweaking until everyone finishes.' : 'Draw the prompt below, then press Done when finished.'}
+          (${pv.submitted.length}/${Math.max(1, snap.players.length)} ready)
         </div>
       </div>
 
@@ -196,7 +198,7 @@ export function renderPhoneScreen(
         <canvas id="phone-draw-canvas" class="draw-canvas" style="touch-action:none"></canvas>
       </div>
 
-      ${renderDrawToolbarHtml(ctx.tool, canDraw)}
+      ${canDraw ? renderDrawToolbarHtml(ctx.tool, true) : ''}
 
       <div class="phone-submit-row">
         <button type="button" class="btn ${pv.you_submitted ? 'btn-good' : 'btn-primary'} btn-lg" data-action="phone-done" ${paused ? 'disabled' : ''}>
@@ -403,6 +405,9 @@ export function renderPhoneScreen(
   root.querySelector('[data-action="canvas-undo"]')?.addEventListener('click', () => {
     ctx.onUndoLocal();
     ctx.send({ t: 'undo_stroke' });
+  });
+  root.querySelector('[data-action="canvas-redo"]')?.addEventListener('click', () => {
+    ctx.onRedoLocal();
   });
   root.querySelector('[data-action="canvas-clear"]')?.addEventListener('click', () => {
     ctx.onClearLocal();

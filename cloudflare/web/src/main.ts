@@ -72,6 +72,7 @@ interface AppState {
   drawTool: DrawToolState;
   drawLastSeq: number;
   phoneLocalStrokes: Stroke[];
+  phoneRedoStack: Stroke[];
   phoneTextDraft: string;
   phoneLastKey: string;
   modalOpen: RoomModalKind;
@@ -92,6 +93,7 @@ const state: AppState = {
   drawTool: { color: 0, size: 1, eraser: false, shape: 'pen' },
   drawLastSeq: -1,
   phoneLocalStrokes: [],
+  phoneRedoStack: [],
   phoneTextDraft: '',
   phoneLastKey: '',
   modalOpen: null,
@@ -100,14 +102,40 @@ const state: AppState = {
 const timer = new PhaseTimer();
 let cleanupCurrentScreen: (() => void) | null = null;
 let activeDraw: { key: string; handle: InteractiveCanvasHandle } | null = null;
+let manualLeave = false;
+let reconnectTimer: number | null = null;
+let reconnectAttempt = 0;
+
+function clearReconnectTimer(): void {
+  if (reconnectTimer !== null) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+}
+
+function scheduleAutoReconnect(): void {
+  if (manualLeave || !state.savedSession || reconnectTimer !== null) return;
+  const delay = Math.min(5000, 800 * Math.pow(1.6, reconnectAttempt));
+  reconnectAttempt++;
+  reconnectTimer = window.setTimeout(() => {
+    reconnectTimer = null;
+    if (!manualLeave && state.savedSession && !net.isConnected()) {
+      connectResume();
+    }
+  }, delay);
+}
 
 const net = new GameNet({
   onStatus(status, label) {
     if (status === 'connecting') {
-      state.connectingLabel = label ?? 'Connecting…';
-      render();
+      if (!state.snap) {
+        state.connectingLabel = label ?? 'Connecting…';
+        render();
+      }
     } else if (status === 'connected') {
       state.connectingLabel = null;
+      reconnectAttempt = 0;
+      clearReconnectTimer();
     }
   },
   onMessage(msg: S2C) {
@@ -165,6 +193,7 @@ const net = new GameNet({
           state.phoneLastKey = pKey;
           state.drawTool = { color: 0, size: 1, eraser: false, shape: 'pen' };
           state.phoneLocalStrokes = [];
+          state.phoneRedoStack = [];
           if (pv.phase === 'prompt') {
             state.phoneTextDraft = pv.your_submission_text ?? pv.prompt_text ?? '';
           } else if (pv.phase === 'describe') {
@@ -203,15 +232,38 @@ const net = new GameNet({
   },
   onClose(reason) {
     state.connectingLabel = null;
-    if (state.snap) {
-      state.snap = null;
-      state.notice = `Disconnected: ${reason}. You can resume your session below.`;
-      render();
-    } else if (!state.snap) {
-      state.notice = `Could not connect: ${reason}`;
-      render();
+    if (manualLeave) {
+      manualLeave = false;
+      return;
     }
+    if (state.snap && state.savedSession) {
+      // Screen off / app switch / transient drop: stay in UI & auto-reconnect
+      scheduleAutoReconnect();
+      return;
+    }
+    if (state.savedSession && !state.snap) {
+      scheduleAutoReconnect();
+      return;
+    }
+    state.notice = `Could not connect: ${reason}`;
+    render();
   },
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && !manualLeave && state.savedSession && !net.isConnected()) {
+    reconnectAttempt = 0;
+    clearReconnectTimer();
+    connectResume();
+  }
+});
+
+window.addEventListener('online', () => {
+  if (!manualLeave && state.savedSession && !net.isConnected()) {
+    reconnectAttempt = 0;
+    clearReconnectTimer();
+    connectResume();
+  }
 });
 
 function renderModals(): void {
@@ -247,6 +299,37 @@ window.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape' && state.modalOpen) {
     state.modalOpen = null;
     renderModals();
+    return;
+  }
+  const tag = (document.activeElement?.tagName ?? '').toUpperCase();
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+  const isMod = ev.ctrlKey || ev.metaKey;
+  if (!isMod) return;
+  const k = ev.key.toLowerCase();
+  const isUndo = k === 'z' && !ev.shiftKey;
+  const isRedo = k === 'y' || (k === 'z' && ev.shiftKey);
+  if (!isUndo && !isRedo) return;
+
+  const snap = state.snap;
+  if (snap?.in_game === 'draw' && snap.draw && snap.draw.can_draw && !snap.draw.paused) {
+    ev.preventDefault();
+    net.send({ t: isUndo ? 'undo_stroke' : 'redo_stroke' });
+  } else if (snap?.in_game === 'phone' && snap.phone && snap.phone.phase === 'draw' && !snap.phone.paused) {
+    ev.preventDefault();
+    if (isUndo && state.phoneLocalStrokes.length > 0) {
+      const last = state.phoneLocalStrokes[state.phoneLocalStrokes.length - 1];
+      state.phoneLocalStrokes = state.phoneLocalStrokes.slice(0, -1);
+      state.phoneRedoStack = [...state.phoneRedoStack, last];
+      net.send({ t: 'undo_stroke' });
+      render();
+    } else if (isRedo && state.phoneRedoStack.length > 0) {
+      const next = state.phoneRedoStack[state.phoneRedoStack.length - 1];
+      state.phoneRedoStack = state.phoneRedoStack.slice(0, -1);
+      state.phoneLocalStrokes = [...state.phoneLocalStrokes, next];
+      net.send({ t: 'redo_stroke' });
+      render();
+    }
   }
 });
 
@@ -275,6 +358,8 @@ function requestLeave(): void {
 }
 
 function leaveRoom(): void {
+  manualLeave = true;
+  clearReconnectTimer();
   state.modalOpen = null;
   renderModals();
   net.send({ t: 'leave' });
@@ -294,6 +379,8 @@ function shareLink(): void {
 }
 
 function connectCreate(): void {
+  manualLeave = false;
+  clearReconnectTimer();
   const name = state.name.trim() || 'Player';
   saveProfile(name, state.avatar);
   state.notice = null;
@@ -308,6 +395,8 @@ function connectCreate(): void {
 }
 
 function connectJoin(rawCode: string): void {
+  manualLeave = false;
+  clearReconnectTimer();
   const code = rawCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!code) {
     showToast('Enter a room code to join.', 'warn');
@@ -342,7 +431,14 @@ function connectResume(): void {
 }
 
 function render(): void {
-  // Preserve active text input focus & value across snapshot re-renders
+  // Preserve scroll positions and active text input focus & value across snapshot re-renders
+  const winScrollY = window.scrollY;
+  const scrollSelectors = ['.col-players', '.col-center', '.col-chat', '.settings-scroll', '.mafia-player-grid', '.player-list'];
+  const savedScrolls = scrollSelectors.map((sel) => {
+    const el = appRoot.querySelector<HTMLElement>(sel);
+    return el ? el.scrollTop : 0;
+  });
+
   const active = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null;
   const activeId = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA') ? active.id : null;
   const activeVal = activeId ? active!.value : null;
@@ -481,13 +577,26 @@ function render(): void {
       },
       onLocalStroke: (stroke) => {
         state.phoneLocalStrokes = [...state.phoneLocalStrokes, stroke];
+        state.phoneRedoStack = [];
       },
       onUndoLocal: () => {
+        if (state.phoneLocalStrokes.length === 0) return;
+        const last = state.phoneLocalStrokes[state.phoneLocalStrokes.length - 1];
         state.phoneLocalStrokes = state.phoneLocalStrokes.slice(0, -1);
+        state.phoneRedoStack = [...state.phoneRedoStack, last];
+        render();
+      },
+      onRedoLocal: () => {
+        if (state.phoneRedoStack.length === 0) return;
+        const next = state.phoneRedoStack[state.phoneRedoStack.length - 1];
+        state.phoneRedoStack = state.phoneRedoStack.slice(0, -1);
+        state.phoneLocalStrokes = [...state.phoneLocalStrokes, next];
+        send({ t: 'redo_stroke' });
         render();
       },
       onClearLocal: () => {
         state.phoneLocalStrokes = [];
+        state.phoneRedoStack = [];
         render();
       },
       onTextDraft: (text) => {
@@ -515,6 +624,17 @@ function render(): void {
     });
   }
   renderModals();
+
+  // Restore scroll positions
+  scrollSelectors.forEach((sel, i) => {
+    const el = appRoot.querySelector<HTMLElement>(sel);
+    if (el && savedScrolls[i] > 0) {
+      el.scrollTop = savedScrolls[i];
+    }
+  });
+  if (winScrollY > 0) {
+    window.scrollTo(0, winScrollY);
+  }
 
   // Restore active input focus & caret if still present
   if (activeId) {

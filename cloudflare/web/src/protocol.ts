@@ -497,6 +497,7 @@ export type C2S =
   | { t: 'choose_word'; index: number }
   | { t: 'stroke'; stroke: Stroke }
   | { t: 'undo_stroke' }
+  | { t: 'redo_stroke' }
   | { t: 'clear_canvas' }
   | { t: 'phone_text'; text: string }
   | { t: 'phone_done' }

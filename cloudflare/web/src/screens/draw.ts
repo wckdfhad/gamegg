@@ -95,7 +95,7 @@ export function renderDrawScreen(
       </div>
       <div class="player-list">
         ${dv.scores
-          .map(([id, score]) => {
+          .map(([id, score], idx) => {
             const p = playerOf(snap.players, id);
             const isYou = id === snap.you;
             const isDrawer = dv.drawer === id;
@@ -107,6 +107,7 @@ export function renderDrawScreen(
 
             return `
               <div class="player-row ${isYou ? 'is-you' : ''}">
+                <span class="score-rank">#${idx + 1}</span>
                 <div class="player-av">${p ? avatarSvg(p.avatar, 34) : ''}</div>
                 <div class="player-info">
                   <div class="player-name">${escapeHtml(playerName(snap.players, id))}</div>
@@ -132,12 +133,16 @@ export function renderDrawScreen(
             paused
               ? `Paused: ${escapeHtml(paused)}`
               : dv.phase === 'choosing'
-              ? `${escapeHtml(drawerName)} is picking one of three words.`
+              ? dv.you_are_drawer
+                ? 'Pick one of the 3 words below to start drawing!'
+                : `${escapeHtml(drawerName)} is picking one of three words…`
               : dv.phase === 'drawing'
-              ? `${escapeHtml(drawerName)} is drawing — ${dv.guessed.length} guesser(s) got it`
+              ? dv.you_are_drawer
+                ? `You are drawing "${escapeHtml((dv.word ?? '').toUpperCase())}" — ${dv.guessed.length}/${Math.max(1, snap.players.length - 1)} guessed`
+                : `${escapeHtml(drawerName)} is drawing — ${dv.guessed.length}/${Math.max(1, snap.players.length - 1)} guessed${dv.you_guessed ? ' (you got it ✓)' : ''}`
               : dv.phase === 'round_end'
-              ? 'Next turn starts automatically when the timer ends.'
-              : 'The room returns to the lobby when the host presses Play Again.'
+              ? `The word was "${escapeHtml((dv.last_word ?? dv.word ?? '').toUpperCase())}" · Next turn starts soon.`
+              : 'Game over — host can press Play Again.'
           }
         </div>
       </div>
@@ -170,7 +175,7 @@ export function renderDrawScreen(
         }
       </div>
 
-      ${renderDrawToolbarHtml(ctx.tool, canDraw)}
+      ${canDraw ? renderDrawToolbarHtml(ctx.tool, true) : ''}
 
       <div class="draw-chat-wrap">
         <div class="panel-head">
@@ -351,6 +356,7 @@ export function renderDrawScreen(
     ctx.onToolChange({ ...ctx.tool, eraser: !ctx.tool.eraser });
   });
   root.querySelector('[data-action="canvas-undo"]')?.addEventListener('click', () => ctx.send({ t: 'undo_stroke' }));
+  root.querySelector('[data-action="canvas-redo"]')?.addEventListener('click', () => ctx.send({ t: 'redo_stroke' }));
   root.querySelector('[data-action="canvas-clear"]')?.addEventListener('click', () => ctx.send({ t: 'clear_canvas' }));
 
   root.querySelector<HTMLFormElement>('[data-chat-form="draw-chat"]')?.addEventListener('submit', (ev) => {

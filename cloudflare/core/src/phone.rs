@@ -23,6 +23,8 @@ pub struct PhoneGame {
     pub chains: Vec<Vec<PhoneItem>>,
     pub submitted: HashSet<u32>,
     pub drafts: HashMap<u32, Vec<Stroke>>,
+    #[serde(default)]
+    pub redo_drafts: HashMap<u32, Vec<Stroke>>,
     pub suggestions: HashMap<u32, String>,
     pub step_ms: i64,
     pub phase_seq: u32,
@@ -45,6 +47,7 @@ impl PhoneGame {
             phase: PhonePhase::Step,
             submitted: HashSet::new(),
             drafts: HashMap::new(),
+            redo_drafts: HashMap::new(),
             suggestions: HashMap::new(),
             step_ms: 1000,
             phase_seq: 0,
@@ -102,6 +105,7 @@ impl PhoneGame {
         self.phase = PhonePhase::Step;
         self.submitted.clear();
         self.drafts.clear();
+        self.redo_drafts.clear();
         self.suggestions.clear();
         self.phase_seq += 1;
         let kind = self.step_kind(self.step);
@@ -160,6 +164,7 @@ impl PhoneGame {
             return Err("Empty stroke.".into());
         };
         draft.push(s);
+        self.redo_drafts.remove(&actor);
         Ok(())
     }
 
@@ -171,7 +176,27 @@ impl PhoneGame {
             return Err("You already finished your drawing.".into());
         }
         if let Some(d) = self.drafts.get_mut(&actor) {
-            d.pop();
+            if let Some(s) = d.pop() {
+                self.redo_drafts.entry(actor).or_default().push(s);
+            }
+        }
+        Ok(())
+    }
+
+    pub fn redo_stroke(&mut self, actor: u32) -> Result<(), String> {
+        if self.phase != PhonePhase::Step || self.current_kind() != "draw" {
+            return Err("Drawing is not open right now.".into());
+        }
+        if self.submitted.contains(&actor) {
+            return Err("You already finished your drawing.".into());
+        }
+        if let Some(r) = self.redo_drafts.get_mut(&actor) {
+            if let Some(s) = r.pop() {
+                let draft = self.drafts.entry(actor).or_default();
+                if draft.len() < 400 {
+                    draft.push(s);
+                }
+            }
         }
         Ok(())
     }
@@ -186,6 +211,7 @@ impl PhoneGame {
         if let Some(d) = self.drafts.get_mut(&actor) {
             d.clear();
         }
+        self.redo_drafts.remove(&actor);
         Ok(())
     }
 

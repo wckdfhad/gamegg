@@ -712,6 +712,7 @@ pub enum C2S {
     ChooseWord { index: u8 },
     Stroke { stroke: Stroke },
     UndoStroke,
+    RedoStroke,
     ClearCanvas,
     PhoneText { text: String },
     PhoneDone,

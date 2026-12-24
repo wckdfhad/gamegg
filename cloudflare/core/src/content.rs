@@ -66,7 +66,7 @@ pub const BOT_NAMES: [&str; 24] = [
     "Nova", "Pip", "Milo", "Sage", "Juno", "Rex", "Luna", "Finn", "Cleo", "Dax", "Ivy", "Moss", "Poppy", "Ziggy", "Echo", "Fern", "Bolt", "Wren", "Toby", "Hazel", "Ollie", "Suki", "Bean", "Rory",
 ];
 
-pub const DRAW_WORDS: [&str; 140] = [
+pub const DRAW_WORDS: [&str; 252] = [
     "apple", "banana", "guitar", "rocket", "castle", "dragon", "pizza", "snowman", "umbrella", "elephant", "bicycle", "lighthouse", "sandwich", "volcano", "octopus", "cactus",
     "balloon", "penguin", "treasure", "rainbow", "pancake", "dinosaur", "spaceship", "cupcake", "waterfall", "sunflower", "keyboard", "hamburger", "telescope", "pineapple", "firetruck", "jellyfish",
     "mountain", "butterfly", "chocolate", "astronaut", "campfire", "dolphin", "hedgehog", "kangaroo", "lollipop", "mermaid", "mushroom", "popcorn", "sailboat", "skeleton", "spider", "strawberry",
@@ -76,6 +76,13 @@ pub const DRAW_WORDS: [&str; 140] = [
     "fox", "frog", "garden", "ghost", "giraffe", "glasses", "globe", "gorilla", "harp", "heart", "helicopter", "hippo", "horse", "hotdog", "house", "igloo",
     "island", "jacket", "jelly", "kettle", "key", "kite", "koala", "ladder", "ladybug", "lamp", "lemon", "leopard", "library", "lion", "lizard", "lobster",
     "magnet", "mailbox", "monkey", "moon", "motorcycle", "paintbrush", "palm", "parrot", "peach", "peacock", "pear", "pencil",
+    "acorn", "alligator", "ambulance", "ant", "aquarium", "avocado", "axe", "bagel", "bakery", "bamboo", "banjo", "barn", "baseball", "basket", "basketball", "bat",
+    "bear", "beaver", "bed", "bee", "bell", "bench", "binoculars", "birdhouse", "biscuit", "blimp", "boat", "bone", "book", "boomerang", "boot", "bottle",
+    "bow", "bowling", "broccoli", "bulldozer", "bunkbed", "bus", "butter", "cabin", "cage", "cake", "calculator", "camel", "camera", "canoe", "canyon", "cape",
+    "caravan", "carousel", "catapult", "caterpillar", "cauldron", "cave", "cello", "chameleon", "cheetah", "chess", "chimney", "chopsticks", "clarinet", "cliff", "clock", "coconut",
+    "coffee", "coin", "comet", "corn", "couch", "cow", "crane", "croissant", "crocodile", "crossbow", "crystal", "curtain", "daisy", "deer", "desk", "dice",
+    "doghouse", "dome", "donkey", "doormat", "dove", "drawer", "dress", "dumbbell", "earmuffs", "easel", "eclipse", "egg", "elevator", "emerald", "escalator", "eyepatch",
+    "ferriswheel", "fiddle", "fireplace", "flashlight", "flute", "fountain", "fridge", "fryingpan", "funnel", "galaxy", "garage", "garlic", "geyser", "gift", "gingerbread", "glacier",
 ];
 
 pub const PHONE_PROMPTS: [&str; 44] = [

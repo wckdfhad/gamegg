@@ -44,6 +44,8 @@ pub struct DrawGame {
     pub choices: Vec<String>,
     pub reveal_order: Vec<usize>,
     pub strokes: Vec<StrokeRec>,
+    #[serde(default)]
+    pub redo_stack: Vec<StrokeRec>,
     pub stroke_seq: u64,
     pub chat: Vec<ChatMsg>,
     pub scores: HashMap<u32, u32>,
@@ -86,6 +88,7 @@ impl DrawGame {
             choices: Vec::new(),
             reveal_order: Vec::new(),
             strokes: Vec::new(),
+            redo_stack: Vec::new(),
             stroke_seq: 1,
             chat: Vec::new(),
             scores: HashMap::new(),
@@ -111,6 +114,7 @@ impl DrawGame {
         self.word.clear();
         self.reveal_order.clear();
         self.strokes.clear();
+        self.redo_stack.clear();
         self.stroke_seq += 1;
         self.guessed.clear();
         self.round_gains.clear();
@@ -194,6 +198,7 @@ impl DrawGame {
         s.c = s.c.min(5);
         s.sz = s.sz.min(2);
         self.strokes.push(StrokeRec { owner: actor, stroke: s });
+        self.redo_stack.clear();
         self.stroke_seq += 1;
         Ok(())
     }
@@ -203,7 +208,23 @@ impl DrawGame {
             return Err("Only the drawer can undo.".into());
         }
         if let Some(pos) = self.strokes.iter().rposition(|s| s.owner == actor) {
-            self.strokes.remove(pos);
+            let rec = self.strokes.remove(pos);
+            self.redo_stack.push(rec);
+            self.stroke_seq += 1;
+        }
+        Ok(())
+    }
+
+    pub fn redo(&mut self, actor: u32) -> Result<(), String> {
+        if self.phase != DrawPhase::Drawing || actor != self.drawer {
+            return Err("Only the drawer can redo.".into());
+        }
+        if let Some(pos) = self.redo_stack.iter().rposition(|s| s.owner == actor) {
+            if self.strokes.len() >= 700 {
+                return Err("The canvas is full.".into());
+            }
+            let rec = self.redo_stack.remove(pos);
+            self.strokes.push(rec);
             self.stroke_seq += 1;
         }
         Ok(())
@@ -213,8 +234,9 @@ impl DrawGame {
         if self.phase != DrawPhase::Drawing || actor != self.drawer {
             return Err("Only the drawer can clear the canvas.".into());
         }
-        if !self.strokes.is_empty() {
+        if !self.strokes.is_empty() || !self.redo_stack.is_empty() {
             self.strokes.clear();
+            self.redo_stack.clear();
             self.stroke_seq += 1;
         }
         Ok(())

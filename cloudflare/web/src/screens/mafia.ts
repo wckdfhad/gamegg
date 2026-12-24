@@ -199,10 +199,10 @@ export function renderMafiaScreen(root: HTMLElement, snap: Snapshot, mv: MafiaVi
                       : 'You are dead. Watch and use dead chat if enabled.'
                     : mv.phase === 'discussion'
                     ? mv.alive
-                      ? 'Debate, accuse, and defend. Voting follows.'
+                      ? `Debate, accuse, and defend (${mv.living_count} alive). Voting follows.`
                       : 'You are dead and cannot speak in public chat.'
                     : mv.alive
-                    ? `Vote for a living player or Skip (${mv.voted_ids.length}/${mv.living_count} voted).`
+                    ? `Vote for a living player or Skip — ${mv.voted_ids.length}/${mv.living_count} voted${mv.your_vote !== undefined ? ' · you voted ✓' : ''}.`
                     : 'You are dead and cannot vote.'
                 }
               </div>
@@ -214,6 +214,28 @@ export function renderMafiaScreen(root: HTMLElement, snap: Snapshot, mv: MafiaVi
           ? `<div class="panel-inset report-box">
               ${mv.morning_report.map((l) => `<div class="report-line">${escapeHtml(l)}</div>`).join('')}
               ${mv.vote_report ? `<div class="report-line is-accent">${escapeHtml(mv.vote_report)}</div>` : ''}
+            </div>`
+          : ''
+      }
+
+      ${
+        mv.log.length > 0
+          ? `<div class="panel-inset mafia-events-box">
+              <div class="eyebrow">LATEST EVENTS</div>
+              <div class="mafia-events-list">
+                ${mv.log
+                  .slice(-4)
+                  .reverse()
+                  .map(
+                    (entry) => `
+                    <div class="log-entry tag-${escapeHtml(entry.tag)}">
+                      <span class="log-day">D${entry.day}</span>
+                      <span>${escapeHtml(entry.text)}</span>
+                    </div>
+                  `
+                  )
+                  .join('')}
+              </div>
             </div>`
           : ''
       }

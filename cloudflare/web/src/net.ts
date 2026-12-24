@@ -199,6 +199,10 @@ export class GameNet {
     }
   }
 
+  isConnected(): boolean {
+    return this.ws !== null && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING);
+  }
+
   disconnect(notify = true): void {
     this.stopConnectTimer();
     this.stopPing();
