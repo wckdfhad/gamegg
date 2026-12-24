@@ -274,7 +274,7 @@ pub fn random_drawing(rng: &mut Rng, n_strokes: usize) -> Vec<Stroke> {
             p[0] = p[0].clamp(0.02, 0.98);
             p[1] = p[1].clamp(0.02, 0.98);
         }
-        out.push(Stroke { c, sz, erase: false, pts });
+        out.push(Stroke { c, sz, erase: false, hex: None, fill: false, pts });
     }
     out
 }

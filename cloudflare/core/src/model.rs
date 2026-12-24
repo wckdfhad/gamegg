@@ -513,11 +513,19 @@ pub fn mafia_setup(cfg: &RoomConfig, n: usize) -> MafiaSetup {
 // ---------------------------------------------------------------------------
 // Drawing
 // ---------------------------------------------------------------------------
+fn is_false(b: &bool) -> bool {
+    !*b
+}
+
 #[derive(Clone, Serialize, Deserialize, Debug, Default, PartialEq)]
 pub struct Stroke {
     pub c: u8,
     pub sz: u8,
     pub erase: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hex: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub fill: bool,
     pub pts: Vec<[f32; 2]>,
 }
 

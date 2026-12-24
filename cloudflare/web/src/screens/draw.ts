@@ -1,5 +1,5 @@
 import { avatarSvg } from '../avatar';
-import { attachInteractiveCanvas, type DrawShape, type DrawToolState, type InteractiveCanvasHandle } from '../canvas';
+import { attachInteractiveCanvas, type DrawToolState, type InteractiveCanvasHandle } from '../canvas';
 import { renderChatBoxHtml, scrollChatToBottom } from '../components/chat';
 import { renderDrawToolbarHtml } from '../components/draw_toolbar';
 import { renderTopBarHtml } from '../components/header';
@@ -336,16 +336,20 @@ export function renderDrawScreen(
     });
   });
 
-  root.querySelectorAll<HTMLElement>('[data-action="tool-shape"]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const shape = btn.dataset.shape as DrawShape;
-      ctx.onToolChange({ ...ctx.tool, shape, eraser: false });
-    });
+  root.querySelector('[data-action="tool-pen"]')?.addEventListener('click', () => {
+    ctx.onToolChange({ ...ctx.tool, eraser: false, bucket: false });
+  });
+  root.querySelector('[data-action="tool-bucket"]')?.addEventListener('click', () => {
+    ctx.onToolChange({ ...ctx.tool, eraser: false, bucket: true });
   });
   root.querySelectorAll<HTMLElement>('[data-action="tool-color"]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      ctx.onToolChange({ ...ctx.tool, color: Number(btn.dataset.color), eraser: false });
+      ctx.onToolChange({ ...ctx.tool, color: Number(btn.dataset.color), customHex: null, eraser: false });
     });
+  });
+  root.querySelector<HTMLInputElement>('[data-action="tool-custom-color"]')?.addEventListener('change', (ev) => {
+    const hex = (ev.target as HTMLInputElement).value;
+    ctx.onToolChange({ ...ctx.tool, customHex: hex, eraser: false });
   });
   root.querySelectorAll<HTMLElement>('[data-action="tool-size"]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -353,7 +357,7 @@ export function renderDrawScreen(
     });
   });
   root.querySelector('[data-action="tool-eraser"]')?.addEventListener('click', () => {
-    ctx.onToolChange({ ...ctx.tool, eraser: !ctx.tool.eraser });
+    ctx.onToolChange({ ...ctx.tool, eraser: !ctx.tool.eraser, bucket: false });
   });
   root.querySelector('[data-action="canvas-undo"]')?.addEventListener('click', () => ctx.send({ t: 'undo_stroke' }));
   root.querySelector('[data-action="canvas-redo"]')?.addEventListener('click', () => ctx.send({ t: 'redo_stroke' }));

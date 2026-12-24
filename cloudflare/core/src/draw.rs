@@ -195,8 +195,16 @@ impl DrawGame {
             p[0] = p[0].clamp(-0.02, 1.02);
             p[1] = p[1].clamp(-0.02, 1.02);
         }
-        s.c = s.c.min(5);
+        s.c = s.c.min(31);
         s.sz = s.sz.min(2);
+        if let Some(h) = &mut s.hex {
+            let trimmed: String = h.trim().chars().filter(|c| !c.is_control()).take(16).collect();
+            if trimmed.is_empty() {
+                s.hex = None;
+            } else {
+                *h = trimmed;
+            }
+        }
         self.strokes.push(StrokeRec { owner: actor, stroke: s });
         self.redo_stack.clear();
         self.stroke_seq += 1;

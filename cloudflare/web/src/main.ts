@@ -90,7 +90,7 @@ const state: AppState = {
   mobileTab: 'game',
   drawerOpen: false,
   mafiaSideTab: 'public',
-  drawTool: { color: 0, size: 1, eraser: false, shape: 'pen' },
+  drawTool: { color: 0, size: 1, eraser: false, bucket: false, customHex: null },
   drawLastSeq: -1,
   phoneLocalStrokes: [],
   phoneRedoStack: [],
@@ -176,7 +176,7 @@ const net = new GameNet({
         const dv = msg.snap.draw;
         if (state.drawLastSeq !== dv.phase_seq) {
           state.drawLastSeq = dv.phase_seq;
-          state.drawTool = { color: 0, size: 1, eraser: false, shape: 'pen' };
+          state.drawTool = { color: 0, size: 1, eraser: false, bucket: false, customHex: null };
         }
         timer.sync(
           `draw:${dv.phase}:${dv.phase_seq}`,
@@ -191,7 +191,7 @@ const net = new GameNet({
         const pKey = `${pv.phase}:${pv.phase_seq}:${pv.reveal_index}`;
         if (state.phoneLastKey !== pKey) {
           state.phoneLastKey = pKey;
-          state.drawTool = { color: 0, size: 1, eraser: false, shape: 'pen' };
+          state.drawTool = { color: 0, size: 1, eraser: false, bucket: false, customHex: null };
           state.phoneLocalStrokes = [];
           state.phoneRedoStack = [];
           if (pv.phase === 'prompt') {
@@ -447,7 +447,7 @@ function render(): void {
   const snap = state.snap;
   if (snap?.in_game === 'draw' && snap.draw && snap.draw.phase === 'drawing' && activeDraw) {
     const dv = snap.draw;
-    const drawKey = `${dv.phase}:${dv.phase_seq}:${state.mobileTab}:${state.drawerOpen}:${dv.paused ?? ''}:${dv.you_guessed}:${state.drawTool.color}:${state.drawTool.size}:${state.drawTool.eraser}:${state.drawTool.shape}`;
+    const drawKey = `${dv.phase}:${dv.phase_seq}:${state.mobileTab}:${state.drawerOpen}:${dv.paused ?? ''}:${dv.you_guessed}:${state.drawTool.color}:${state.drawTool.size}:${state.drawTool.eraser}:${state.drawTool.bucket}:${state.drawTool.customHex ?? ''}`;
     if (activeDraw.key === drawKey) {
       activeDraw.handle.update(dv.strokes, dv.can_draw && !dv.paused);
       const chatList = document.getElementById('draw-chat-list');
@@ -549,7 +549,7 @@ function render(): void {
     cleanupCurrentScreen = res.destroy;
     if (res.canvas && dv.phase === 'drawing') {
       activeDraw = {
-        key: `${dv.phase}:${dv.phase_seq}:${state.mobileTab}:${state.drawerOpen}:${dv.paused ?? ''}:${dv.you_guessed}:${state.drawTool.color}:${state.drawTool.size}:${state.drawTool.eraser}:${state.drawTool.shape}`,
+        key: `${dv.phase}:${dv.phase_seq}:${state.mobileTab}:${state.drawerOpen}:${dv.paused ?? ''}:${dv.you_guessed}:${state.drawTool.color}:${state.drawTool.size}:${state.drawTool.eraser}:${state.drawTool.bucket}:${state.drawTool.customHex ?? ''}`,
         handle: res.canvas,
       };
     }

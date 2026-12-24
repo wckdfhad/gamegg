@@ -1,49 +1,112 @@
 import { DRAW_PALETTE, type Stroke } from './protocol';
 
-export type DrawShape = 'pen' | 'line' | 'rect' | 'circle' | 'triangle';
-
 export interface DrawToolState {
   color: number;
   size: number; // 1 = thin, 2 = thick
   eraser: boolean;
-  shape: DrawShape;
+  bucket: boolean;
+  customHex: string | null;
 }
 
 export const CANVAS_BG = '#F6F6FB';
 
-function buildShapePts(
-  shape: DrawShape,
-  p0: [number, number],
-  p1: [number, number]
-): [number, number][] {
-  const [x0, y0] = p0;
-  const [x1, y1] = p1;
-  const r4 = (n: number) => Number(Math.max(0, Math.min(1, n)).toFixed(4));
+function parseHexRgb(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '');
+  if (clean.length === 3) {
+    return [
+      parseInt(clean[0] + clean[0], 16) || 0,
+      parseInt(clean[1] + clean[1], 16) || 0,
+      parseInt(clean[2] + clean[2], 16) || 0,
+    ];
+  }
+  const n = parseInt(clean.slice(0, 6), 16);
+  if (Number.isNaN(n)) return [27, 29, 42];
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
 
-  if (shape === 'line') {
-    return [p0, p1];
+function floodFill(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  sx: number,
+  sy: number,
+  fillHex: string,
+  tolerance = 28
+): void {
+  if (sx < 0 || sy < 0 || sx >= w || sy >= h) return;
+  const img = ctx.getImageData(0, 0, w, h);
+  const data = img.data;
+  const [fr, fg, fb] = parseHexRgb(fillHex);
+
+  const startIdx = (sy * w + sx) * 4;
+  const sr = data[startIdx];
+  const sg = data[startIdx + 1];
+  const sb = data[startIdx + 2];
+
+  if (Math.abs(sr - fr) <= 2 && Math.abs(sg - fg) <= 2 && Math.abs(sb - fb) <= 2) {
+    return;
   }
-  if (shape === 'rect') {
-    return [p0, [x1, y0], p1, [x0, y1], p0];
-  }
-  if (shape === 'triangle') {
-    const mx = r4((x0 + x1) / 2);
-    return [[mx, y0], p1, [x0, y1], [mx, y0]];
-  }
-  if (shape === 'circle') {
-    const cx = (x0 + x1) / 2;
-    const cy = (y0 + y1) / 2;
-    const rx = Math.abs(x1 - x0) / 2;
-    const ry = Math.abs(y1 - y0) / 2;
-    const steps = 36;
-    const pts: [number, number][] = [];
-    for (let i = 0; i <= steps; i++) {
-      const a = (i / steps) * Math.PI * 2;
-      pts.push([r4(cx + rx * Math.cos(a)), r4(cy + ry * Math.sin(a))]);
+
+  const visited = new Uint8Array(w * h);
+  const matches = (p: number): boolean => {
+    const i = p * 4;
+    return (
+      Math.abs(data[i] - sr) <= tolerance &&
+      Math.abs(data[i + 1] - sg) <= tolerance &&
+      Math.abs(data[i + 2] - sb) <= tolerance
+    );
+  };
+  const paint = (p: number) => {
+    const i = p * 4;
+    data[i] = fr;
+    data[i + 1] = fg;
+    data[i + 2] = fb;
+    data[i + 3] = 255;
+    visited[p] = 1;
+  };
+
+  const stack: number[] = [sx, sy];
+  while (stack.length > 0) {
+    const y = stack.pop()!;
+    const x = stack.pop()!;
+    let lx = x;
+    while (lx >= 0 && !visited[y * w + lx] && matches(y * w + lx)) {
+      lx--;
     }
-    return pts;
+    lx++;
+    let rx = x;
+    while (rx < w && !visited[y * w + rx] && matches(y * w + rx)) {
+      rx++;
+    }
+    rx--;
+
+    let spanAbove = false;
+    let spanBelow = false;
+    for (let cx = lx; cx <= rx; cx++) {
+      paint(y * w + cx);
+      if (y > 0) {
+        const up = (y - 1) * w + cx;
+        const ok = !visited[up] && matches(up);
+        if (!spanAbove && ok) {
+          stack.push(cx, y - 1);
+          spanAbove = true;
+        } else if (spanAbove && !ok) {
+          spanAbove = false;
+        }
+      }
+      if (y + 1 < h) {
+        const dn = (y + 1) * w + cx;
+        const ok = !visited[dn] && matches(dn);
+        if (!spanBelow && ok) {
+          stack.push(cx, y + 1);
+          spanBelow = true;
+        } else if (spanBelow && !ok) {
+          spanBelow = false;
+        }
+      }
+    }
   }
-  return [p0, p1];
+  ctx.putImageData(img, 0, 0);
 }
 
 export function renderStrokesToCanvas(
@@ -51,7 +114,7 @@ export function renderStrokesToCanvas(
   strokes: Stroke[],
   liveStroke?: Stroke | null
 ): void {
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return;
 
   const dpr = window.devicePixelRatio || 1;
@@ -75,8 +138,16 @@ export function renderStrokesToCanvas(
 
   const drawOne = (s: Stroke) => {
     if (!s.pts || s.pts.length === 0) return;
+    const color = s.erase ? CANVAS_BG : (s.hex || DRAW_PALETTE[s.c % DRAW_PALETTE.length] || DRAW_PALETTE[0]);
+
+    if (s.fill) {
+      const sx = Math.round(s.pts[0][0] * targetW);
+      const sy = Math.round(s.pts[0][1] * targetH);
+      floodFill(ctx, targetW, targetH, sx, sy, color, 28);
+      return;
+    }
+
     const thick = (s.sz >= 2 ? 9.0 : 4.0) * scale;
-    const color = s.erase ? CANVAS_BG : (DRAW_PALETTE[s.c % DRAW_PALETTE.length] ?? DRAW_PALETTE[0]);
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
     ctx.lineWidth = thick;
@@ -121,7 +192,6 @@ export function attachInteractiveCanvas(
   let currentStrokes: Stroke[] = [];
   let isInteractive = false;
   let activePointerId: number | null = null;
-  let startPt: [number, number] | null = null;
   let liveStroke: Stroke | null = null;
 
   const toNorm = (ev: PointerEvent): [number, number] => {
@@ -142,39 +212,46 @@ export function attachInteractiveCanvas(
     if (!isInteractive || activePointerId !== null) return;
     if (ev.button !== 0 && ev.pointerType === 'mouse') return;
     ev.preventDefault();
+    const tool = getTool();
+    const pt = toNorm(ev);
+
+    if (tool.bucket && !tool.eraser) {
+      onCommitStroke({
+        c: tool.color,
+        sz: tool.size,
+        erase: false,
+        hex: tool.customHex ?? undefined,
+        fill: true,
+        pts: [pt],
+      });
+      return;
+    }
+
     activePointerId = ev.pointerId;
     try {
       canvas.setPointerCapture(ev.pointerId);
     } catch {
       // ignore
     }
-    const tool = getTool();
-    const pt = toNorm(ev);
-    startPt = pt;
     liveStroke = {
       c: tool.color,
       sz: tool.size,
       erase: tool.eraser,
+      hex: tool.customHex ?? undefined,
       pts: [pt],
     };
     redraw();
   };
 
   const onPointerMove = (ev: PointerEvent) => {
-    if (!isInteractive || ev.pointerId !== activePointerId || !liveStroke || !startPt) return;
+    if (!isInteractive || ev.pointerId !== activePointerId || !liveStroke) return;
     ev.preventDefault();
-    const tool = getTool();
     const pt = toNorm(ev);
-    if (tool.eraser || tool.shape === 'pen') {
-      const last = liveStroke.pts[liveStroke.pts.length - 1];
-      const dx = pt[0] - last[0];
-      const dy = pt[1] - last[1];
-      if (dx * dx + dy * dy >= 0.000015) {
-        liveStroke.pts.push(pt);
-        redraw();
-      }
-    } else {
-      liveStroke.pts = buildShapePts(tool.shape, startPt, pt);
+    const last = liveStroke.pts[liveStroke.pts.length - 1];
+    const dx = pt[0] - last[0];
+    const dy = pt[1] - last[1];
+    if (dx * dx + dy * dy >= 0.000015) {
+      liveStroke.pts.push(pt);
       redraw();
     }
   };
@@ -182,7 +259,6 @@ export function attachInteractiveCanvas(
   const finishStroke = (ev: PointerEvent) => {
     if (ev.pointerId !== activePointerId) return;
     activePointerId = null;
-    startPt = null;
     try {
       if (canvas.hasPointerCapture(ev.pointerId)) {
         canvas.releasePointerCapture(ev.pointerId);
@@ -218,7 +294,6 @@ export function attachInteractiveCanvas(
       canvas.style.cursor = interactive ? 'crosshair' : 'default';
       if (!interactive && activePointerId !== null) {
         activePointerId = null;
-        startPt = null;
         liveStroke = null;
       }
       redraw();

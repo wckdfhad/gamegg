@@ -219,6 +219,7 @@ fn test_draw_and_guess_flow() {
                 sz: 1,
                 erase: false,
                 pts: vec![[0.1, 0.1], [0.5, 0.5]],
+                ..Default::default()
             },
         })
         .unwrap(),
@@ -290,6 +291,7 @@ fn test_telephone_with_bot() {
                 sz: 2,
                 erase: false,
                 pts: vec![[0.2, 0.2], [0.8, 0.8]],
+                ..Default::default()
             },
         })
         .unwrap(),
@@ -420,7 +422,7 @@ fn test_pause_resume_leave_and_shape_strokes() {
     eng.handle_c2s(
         drawer_conn,
         &serde_json::to_string(&C2S::Stroke {
-            stroke: Stroke { c: 2, sz: 2, erase: false, pts: circle_pts },
+            stroke: Stroke { c: 2, sz: 2, erase: false, pts: circle_pts, ..Default::default() },
         })
         .unwrap(),
         now as f64,
@@ -433,6 +435,7 @@ fn test_pause_resume_leave_and_shape_strokes() {
                 sz: 1,
                 erase: false,
                 pts: vec![[0.1, 0.1], [0.4, 0.1], [0.4, 0.4], [0.1, 0.4], [0.1, 0.1]],
+                ..Default::default()
             },
         })
         .unwrap(),
@@ -446,7 +449,7 @@ fn test_pause_resume_leave_and_shape_strokes() {
     assert_eq!(draw_snap.strokes[0].pts.len(), 37);
     assert_eq!(draw_snap.strokes[1].pts.len(), 5);
 
-    // Bob leaves mid-game -> auto-pauses
+    // Bob leaves mid-game -> does NOT auto-pause, seat stays
     let leave_out = parse_out(&eng.handle_c2s(
         2,
         &serde_json::to_string(&C2S::Leave).unwrap(),
@@ -457,7 +460,8 @@ fn test_pause_resume_leave_and_shape_strokes() {
         S2C::Snapshot { snap } => snap,
         _ => panic!("expected snapshot"),
     };
-    assert!(after_leave.paused.is_some());
+    assert_eq!(after_leave.paused, None);
+    assert!(!after_leave.players[1].connected);
 }
 
 #[test]
@@ -477,9 +481,9 @@ fn test_redo_stroke_and_no_disconnect_timeout() {
     eng.handle_c2s(drawer_conn, &serde_json::to_string(&C2S::ChooseWord { index: 0 }).unwrap(), now as f64);
 
     // Draw two strokes, undo one, redo it, undo again, draw new stroke (clears redo)
-    let s1 = Stroke { c: 0, sz: 1, erase: false, pts: vec![[0.1, 0.1], [0.2, 0.2]] };
-    let s2 = Stroke { c: 1, sz: 2, erase: false, pts: vec![[0.3, 0.3], [0.4, 0.4]] };
-    let s3 = Stroke { c: 2, sz: 1, erase: false, pts: vec![[0.5, 0.5], [0.6, 0.6]] };
+    let s1 = Stroke { c: 0, sz: 1, erase: false, pts: vec![[0.1, 0.1], [0.2, 0.2]], ..Default::default() };
+    let s2 = Stroke { c: 1, sz: 2, erase: false, pts: vec![[0.3, 0.3], [0.4, 0.4]], ..Default::default() };
+    let s3 = Stroke { c: 2, sz: 1, erase: false, pts: vec![[0.5, 0.5], [0.6, 0.6]], ..Default::default() };
     eng.handle_c2s(drawer_conn, &serde_json::to_string(&C2S::Stroke { stroke: s1 }).unwrap(), now as f64);
     eng.handle_c2s(drawer_conn, &serde_json::to_string(&C2S::Stroke { stroke: s2.clone() }).unwrap(), now as f64);
     eng.handle_c2s(drawer_conn, &serde_json::to_string(&C2S::UndoStroke).unwrap(), now as f64);
@@ -508,5 +512,47 @@ fn test_redo_stroke_and_no_disconnect_timeout() {
     };
     assert_eq!(after_clear_redo.strokes.len(), 2);
     assert_eq!(after_clear_redo.strokes[1], s3);
+}
+
+#[test]
+fn test_disconnect_no_auto_pause_and_fill_hex_stroke() {
+    let mut now = 1_700_000_000_000i64;
+    let mut eng = RoomEngine::new("FILL", now as f64);
+    eng.handle_c2s(1, &hello_create("Alice"), now as f64);
+    eng.handle_c2s(2, &hello_join("Bob", "FILL"), now as f64);
+    eng.handle_c2s(1, &serde_json::to_string(&C2S::SetMode { mode: "draw".into() }).unwrap(), now as f64);
+    eng.handle_c2s(1, &serde_json::to_string(&C2S::Start { override_ready: true }).unwrap(), now as f64);
+
+    let drawer_id = match parse_s2c(&eng.snapshot_for(0, now as f64)) {
+        S2C::Snapshot { snap } => snap.draw.unwrap().drawer.unwrap(),
+        _ => panic!("expected snapshot"),
+    };
+    let drawer_conn = if drawer_id == 0 { 1 } else { 2 };
+    let other_conn = if drawer_conn == 1 { 2 } else { 1 };
+    eng.handle_c2s(drawer_conn, &serde_json::to_string(&C2S::ChooseWord { index: 0 }).unwrap(), now as f64);
+
+    // Other player disconnects -> game MUST NOT auto-pause
+    now += 1000;
+    let dc = parse_out(&eng.on_disconnect(other_conn, now as f64));
+    assert!(dc.next_alarm_ms.is_some()); // phase timer still active!
+    let snap = match parse_s2c(&eng.snapshot_for(drawer_id, now as f64)) {
+        S2C::Snapshot { snap } => snap,
+        _ => panic!("expected snapshot"),
+    };
+    assert_eq!(snap.paused, None);
+    assert!(snap.phase_ends_at_ms.is_some());
+
+    // Bucket fill + custom hex stroke roundtrip (including backwards-compatible JSON)
+    let fill_json = r##"{"t":"stroke","stroke":{"c":11,"sz":1,"erase":false,"hex":"#FF00AA","fill":true,"pts":[[0.42,0.55]]}}"##;
+    eng.handle_c2s(drawer_conn, fill_json, now as f64);
+    let draw_snap = match parse_s2c(&eng.snapshot_for(drawer_id, now as f64)) {
+        S2C::Snapshot { snap } => snap.draw.unwrap(),
+        _ => panic!("expected snapshot"),
+    };
+    assert_eq!(draw_snap.strokes.len(), 1);
+    assert_eq!(draw_snap.strokes[0].c, 11);
+    assert_eq!(draw_snap.strokes[0].hex.as_deref(), Some("#FF00AA"));
+    assert!(draw_snap.strokes[0].fill);
+    assert_eq!(draw_snap.strokes[0].pts, vec![[0.42, 0.55]]);
 }
 

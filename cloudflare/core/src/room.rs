@@ -231,10 +231,6 @@ impl Room {
             pm.conn_id = None;
             pm.disconnect_at = Some(now);
         }
-        if self.game_running() && self.paused.is_none() {
-            self.paused = Some(format!("{} disconnected — waiting for them to reconnect", p.name));
-            self.auto_paused = true;
-        }
         if !p.is_bot {
             self.dirty = true;
         }

@@ -23,7 +23,20 @@ export const AVATAR_COLORS = [
 
 export const AVATAR_BODIES = ['Round', 'Tall', 'Star', 'Cat'] as const;
 export const AVATAR_HATS = ['None', 'Cap', 'Top hat', 'Crown', 'Halo', 'Beanie'] as const;
-export const DRAW_PALETTE = ['#1B1D2A', '#E5484D', '#F5A524', '#30A46C', '#3E8BFF', '#8E4EC6'] as const;
+export const DRAW_PALETTE = [
+  '#1B1D2A',
+  '#E5484D',
+  '#F5A524',
+  '#30A46C',
+  '#3E8BFF',
+  '#8E4EC6',
+  '#FFFFFF',
+  '#8B5E3C',
+  '#FF5D8F',
+  '#22D3EE',
+  '#A3E635',
+  '#6E7391',
+] as const;
 
 export interface PlayerView {
   id: number;
@@ -304,6 +317,8 @@ export interface Stroke {
   c: number;
   sz: number;
   erase: boolean;
+  hex?: string;
+  fill?: boolean;
   pts: [number, number][];
 }
 
