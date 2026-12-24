@@ -1,4 +1,13 @@
+declare module "../../core/pkg/gamegg_core_bg.wasm" {
+  const mod: WebAssembly.Module;
+  export default mod;
+}
+
 declare module "../../core/pkg/gamegg_core.js" {
+  export function initSync(
+    module: { module: WebAssembly.Module } | WebAssembly.Module
+  ): unknown;
+
   export class RoomEngine {
     constructor(code: string, now_ms: number);
     static import_state(json: string): RoomEngine;

@@ -1,6 +1,15 @@
 import { DurableObject } from "cloudflare:workers";
-import { RoomEngine } from "../../core/pkg/gamegg_core.js";
+import { initSync, RoomEngine } from "../../core/pkg/gamegg_core.js";
+import wasmModule from "../../core/pkg/gamegg_core_bg.wasm";
 import type { Env } from "./index";
+
+let wasmInitialized = false;
+function ensureWasm(): void {
+  if (!wasmInitialized) {
+    initSync({ module: wasmModule });
+    wasmInitialized = true;
+  }
+}
 
 interface WsAttachment {
   connId: number;
@@ -104,6 +113,7 @@ export class RoomDO extends DurableObject<Env> {
   }
 
   private async ensureEngine(nowMs: number): Promise<RoomEngine> {
+    ensureWasm();
     if (this.engine) return this.engine;
 
     if (!this.roomCode) {
