@@ -1,12 +1,50 @@
 import { DRAW_PALETTE, type Stroke } from './protocol';
 
+export type DrawShape = 'pen' | 'line' | 'rect' | 'circle' | 'triangle';
+
 export interface DrawToolState {
   color: number;
   size: number; // 1 = thin, 2 = thick
   eraser: boolean;
+  shape: DrawShape;
 }
 
 export const CANVAS_BG = '#F6F6FB';
+
+function buildShapePts(
+  shape: DrawShape,
+  p0: [number, number],
+  p1: [number, number]
+): [number, number][] {
+  const [x0, y0] = p0;
+  const [x1, y1] = p1;
+  const r4 = (n: number) => Number(Math.max(0, Math.min(1, n)).toFixed(4));
+
+  if (shape === 'line') {
+    return [p0, p1];
+  }
+  if (shape === 'rect') {
+    return [p0, [x1, y0], p1, [x0, y1], p0];
+  }
+  if (shape === 'triangle') {
+    const mx = r4((x0 + x1) / 2);
+    return [[mx, y0], p1, [x0, y1], [mx, y0]];
+  }
+  if (shape === 'circle') {
+    const cx = (x0 + x1) / 2;
+    const cy = (y0 + y1) / 2;
+    const rx = Math.abs(x1 - x0) / 2;
+    const ry = Math.abs(y1 - y0) / 2;
+    const steps = 36;
+    const pts: [number, number][] = [];
+    for (let i = 0; i <= steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      pts.push([r4(cx + rx * Math.cos(a)), r4(cy + ry * Math.sin(a))]);
+    }
+    return pts;
+  }
+  return [p0, p1];
+}
 
 export function renderStrokesToCanvas(
   canvas: HTMLCanvasElement,
@@ -83,6 +121,7 @@ export function attachInteractiveCanvas(
   let currentStrokes: Stroke[] = [];
   let isInteractive = false;
   let activePointerId: number | null = null;
+  let startPt: [number, number] | null = null;
   let liveStroke: Stroke | null = null;
 
   const toNorm = (ev: PointerEvent): [number, number] => {
@@ -110,24 +149,32 @@ export function attachInteractiveCanvas(
       // ignore
     }
     const tool = getTool();
+    const pt = toNorm(ev);
+    startPt = pt;
     liveStroke = {
       c: tool.color,
       sz: tool.size,
       erase: tool.eraser,
-      pts: [toNorm(ev)],
+      pts: [pt],
     };
     redraw();
   };
 
   const onPointerMove = (ev: PointerEvent) => {
-    if (!isInteractive || ev.pointerId !== activePointerId || !liveStroke) return;
+    if (!isInteractive || ev.pointerId !== activePointerId || !liveStroke || !startPt) return;
     ev.preventDefault();
+    const tool = getTool();
     const pt = toNorm(ev);
-    const last = liveStroke.pts[liveStroke.pts.length - 1];
-    const dx = pt[0] - last[0];
-    const dy = pt[1] - last[1];
-    if (dx * dx + dy * dy >= 0.000015) {
-      liveStroke.pts.push(pt);
+    if (tool.eraser || tool.shape === 'pen') {
+      const last = liveStroke.pts[liveStroke.pts.length - 1];
+      const dx = pt[0] - last[0];
+      const dy = pt[1] - last[1];
+      if (dx * dx + dy * dy >= 0.000015) {
+        liveStroke.pts.push(pt);
+        redraw();
+      }
+    } else {
+      liveStroke.pts = buildShapePts(tool.shape, startPt, pt);
       redraw();
     }
   };
@@ -135,6 +182,7 @@ export function attachInteractiveCanvas(
   const finishStroke = (ev: PointerEvent) => {
     if (ev.pointerId !== activePointerId) return;
     activePointerId = null;
+    startPt = null;
     try {
       if (canvas.hasPointerCapture(ev.pointerId)) {
         canvas.releasePointerCapture(ev.pointerId);
@@ -170,6 +218,7 @@ export function attachInteractiveCanvas(
       canvas.style.cursor = interactive ? 'crosshair' : 'default';
       if (!interactive && activePointerId !== null) {
         activePointerId = null;
+        startPt = null;
         liveStroke = null;
       }
       redraw();

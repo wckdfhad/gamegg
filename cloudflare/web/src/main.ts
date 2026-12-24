@@ -1,6 +1,7 @@
 import './styles.css';
 import type { DrawToolState, InteractiveCanvasHandle } from './canvas';
 import { renderChatMessagesHtml, scrollChatToBottom } from './components/chat';
+import { renderRoomModalsHtml, type RoomModalKind } from './components/modals';
 import {
   buildInviteUrl,
   clearSession,
@@ -27,6 +28,10 @@ const appRoot = document.getElementById('app')!;
 const toastHost = document.createElement('div');
 toastHost.className = 'toast-host';
 document.body.appendChild(toastHost);
+
+const modalRoot = document.createElement('div');
+modalRoot.id = 'modal-root';
+document.body.appendChild(modalRoot);
 
 function showToast(msg: string, tone: 'good' | 'warn' | 'bad' = 'good'): void {
   const el = document.createElement('div');
@@ -69,6 +74,7 @@ interface AppState {
   phoneLocalStrokes: Stroke[];
   phoneTextDraft: string;
   phoneLastKey: string;
+  modalOpen: RoomModalKind;
 }
 
 const state: AppState = {
@@ -83,11 +89,12 @@ const state: AppState = {
   mobileTab: 'game',
   drawerOpen: false,
   mafiaSideTab: 'public',
-  drawTool: { color: 0, size: 1, eraser: false },
+  drawTool: { color: 0, size: 1, eraser: false, shape: 'pen' },
   drawLastSeq: -1,
   phoneLocalStrokes: [],
   phoneTextDraft: '',
   phoneLastKey: '',
+  modalOpen: null,
 };
 
 const timer = new PhaseTimer();
@@ -141,7 +148,7 @@ const net = new GameNet({
         const dv = msg.snap.draw;
         if (state.drawLastSeq !== dv.phase_seq) {
           state.drawLastSeq = dv.phase_seq;
-          state.drawTool = { color: 0, size: 1, eraser: false };
+          state.drawTool = { color: 0, size: 1, eraser: false, shape: 'pen' };
         }
         timer.sync(
           `draw:${dv.phase}:${dv.phase_seq}`,
@@ -156,7 +163,7 @@ const net = new GameNet({
         const pKey = `${pv.phase}:${pv.phase_seq}:${pv.reveal_index}`;
         if (state.phoneLastKey !== pKey) {
           state.phoneLastKey = pKey;
-          state.drawTool = { color: 0, size: 1, eraser: false };
+          state.drawTool = { color: 0, size: 1, eraser: false, shape: 'pen' };
           state.phoneLocalStrokes = [];
           if (pv.phase === 'prompt') {
             state.phoneTextDraft = pv.your_submission_text ?? pv.prompt_text ?? '';
@@ -207,12 +214,70 @@ const net = new GameNet({
   },
 });
 
+function renderModals(): void {
+  modalRoot.innerHTML = state.snap
+    ? renderRoomModalsHtml(state.modalOpen, fmtTime(timer.getRemainingMs()), state.snap.in_game)
+    : '';
+  modalRoot.querySelector('[data-modal-action="confirm-resume"]')?.addEventListener('click', () => {
+    state.modalOpen = null;
+    net.send({ t: 'pause', paused: false });
+    renderModals();
+  });
+  modalRoot.querySelector('[data-modal-action="open-leave"]')?.addEventListener('click', () => {
+    state.modalOpen = 'leave';
+    renderModals();
+  });
+  modalRoot.querySelector('[data-modal-action="confirm-leave"]')?.addEventListener('click', () => {
+    state.modalOpen = null;
+    renderModals();
+    leaveRoom();
+  });
+  modalRoot.querySelectorAll('[data-modal-action="close-modal"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.modalOpen = null;
+      renderModals();
+    });
+  });
+  if (state.modalOpen) {
+    modalRoot.querySelector<HTMLButtonElement>(`#m-${state.modalOpen} button`)?.focus();
+  }
+}
+
+window.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && state.modalOpen) {
+    state.modalOpen = null;
+    renderModals();
+  }
+});
+
 function send(msg: C2S): void {
+  if (msg.t === 'pause') {
+    if (msg.paused) {
+      state.modalOpen = 'pause';
+      renderModals();
+      net.send(msg);
+    } else if (state.modalOpen === null) {
+      state.modalOpen = 'resume';
+      renderModals();
+    } else {
+      state.modalOpen = null;
+      renderModals();
+      net.send(msg);
+    }
+    return;
+  }
   net.send(msg);
 }
 
+function requestLeave(): void {
+  state.modalOpen = 'leave';
+  renderModals();
+}
+
 function leaveRoom(): void {
-  send({ t: 'leave' });
+  state.modalOpen = null;
+  renderModals();
+  net.send({ t: 'leave' });
   net.disconnect(true);
   clearSession();
   state.savedSession = null;
@@ -287,7 +352,7 @@ function render(): void {
   const snap = state.snap;
   if (snap?.in_game === 'draw' && snap.draw && snap.draw.phase === 'drawing' && activeDraw) {
     const dv = snap.draw;
-    const drawKey = `${dv.phase}:${dv.phase_seq}:${state.mobileTab}:${state.drawerOpen}:${dv.paused ?? ''}:${dv.you_guessed}:${state.drawTool.color}:${state.drawTool.size}:${state.drawTool.eraser}`;
+    const drawKey = `${dv.phase}:${dv.phase_seq}:${state.mobileTab}:${state.drawerOpen}:${dv.paused ?? ''}:${dv.you_guessed}:${state.drawTool.color}:${state.drawTool.size}:${state.drawTool.eraser}:${state.drawTool.shape}`;
     if (activeDraw.key === drawKey) {
       activeDraw.handle.update(dv.strokes, dv.can_draw && !dv.paused);
       const chatList = document.getElementById('draw-chat-list');
@@ -359,7 +424,7 @@ function render(): void {
         render();
       },
       onShareLink: shareLink,
-      onLeave: leaveRoom,
+      onLeave: requestLeave,
       send,
     });
   } else if (snap.in_game === 'draw' && snap.draw) {
@@ -383,13 +448,13 @@ function render(): void {
         render();
       },
       onShareLink: shareLink,
-      onLeave: leaveRoom,
+      onLeave: requestLeave,
       send,
     });
     cleanupCurrentScreen = res.destroy;
     if (res.canvas && dv.phase === 'drawing') {
       activeDraw = {
-        key: `${dv.phase}:${dv.phase_seq}:${state.mobileTab}:${state.drawerOpen}:${dv.paused ?? ''}:${dv.you_guessed}:${state.drawTool.color}:${state.drawTool.size}:${state.drawTool.eraser}`,
+        key: `${dv.phase}:${dv.phase_seq}:${state.mobileTab}:${state.drawerOpen}:${dv.paused ?? ''}:${dv.you_guessed}:${state.drawTool.color}:${state.drawTool.size}:${state.drawTool.eraser}:${state.drawTool.shape}`,
         handle: res.canvas,
       };
     }
@@ -429,7 +494,7 @@ function render(): void {
         state.phoneTextDraft = text;
       },
       onShareLink: shareLink,
-      onLeave: leaveRoom,
+      onLeave: requestLeave,
       send,
     });
   } else {
@@ -445,10 +510,11 @@ function render(): void {
         render();
       },
       onShareLink: shareLink,
-      onLeave: leaveRoom,
+      onLeave: requestLeave,
       send,
     });
   }
+  renderModals();
 
   // Restore active input focus & caret if still present
   if (activeId) {

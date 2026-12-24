@@ -337,3 +337,123 @@ fn test_telephone_with_bot() {
     };
     assert_eq!(snap4.phase, "ended");
 }
+
+#[test]
+fn test_pause_resume_leave_and_shape_strokes() {
+    let mut now = 1_700_000_000_000i64;
+    let mut eng = RoomEngine::new("SHAP", now as f64);
+    eng.handle_c2s(1, &hello_create("Alice"), now as f64);
+    eng.handle_c2s(2, &hello_join("Bob", "SHAP"), now as f64);
+    eng.handle_c2s(
+        1,
+        &serde_json::to_string(&C2S::SetMode { mode: "draw".into() }).unwrap(),
+        now as f64,
+    );
+    eng.handle_c2s(
+        1,
+        &serde_json::to_string(&C2S::Start { override_ready: true }).unwrap(),
+        now as f64,
+    );
+
+    let drawer_id = match parse_s2c(&eng.snapshot_for(0, now as f64)) {
+        S2C::Snapshot { snap } => snap.draw.unwrap().drawer.unwrap(),
+        _ => panic!("expected snapshot"),
+    };
+    let drawer_conn = if drawer_id == 0 { 1 } else { 2 };
+
+    // Choose word -> Drawing phase (80s)
+    eng.handle_c2s(
+        drawer_conn,
+        &serde_json::to_string(&C2S::ChooseWord { index: 0 }).unwrap(),
+        now as f64,
+    );
+
+    // Advance 5 seconds, then pause
+    now += 5_000;
+    let pause_out = parse_out(&eng.handle_c2s(
+        1,
+        &serde_json::to_string(&C2S::Pause { paused: true }).unwrap(),
+        now as f64,
+    ));
+    assert!(pause_out.next_alarm_ms.is_none());
+    let paused_snap = match parse_s2c(&eng.snapshot_for(0, now as f64)) {
+        S2C::Snapshot { snap } => snap,
+        _ => panic!("expected snapshot"),
+    };
+    assert_eq!(paused_snap.phase_ends_at_ms, None);
+    let frozen_rem = paused_snap.draw.unwrap().remaining_ms;
+    assert!(frozen_rem <= 75_000 && frozen_rem >= 74_000);
+
+    // Tick 20 seconds while paused -> remaining_ms must not change
+    now += 20_000;
+    eng.tick(now as f64);
+    let still_paused = match parse_s2c(&eng.snapshot_for(0, now as f64)) {
+        S2C::Snapshot { snap } => snap,
+        _ => panic!("expected snapshot"),
+    };
+    assert_eq!(still_paused.draw.unwrap().remaining_ms, frozen_rem);
+    assert_eq!(still_paused.phase_ends_at_ms, None);
+
+    // Resume -> phase_ends_at_ms recalculated from now + frozen_rem
+    let resume_out = parse_out(&eng.handle_c2s(
+        1,
+        &serde_json::to_string(&C2S::Pause { paused: false }).unwrap(),
+        now as f64,
+    ));
+    assert!(resume_out.next_alarm_ms.is_some());
+    let resumed = match parse_s2c(&eng.snapshot_for(0, now as f64)) {
+        S2C::Snapshot { snap } => snap,
+        _ => panic!("expected snapshot"),
+    };
+    assert_eq!(resumed.phase_ends_at_ms, Some(now + frozen_rem));
+
+    // Drawer sends a 36-point Circle shape stroke + 5-point Rect stroke
+    let circle_pts: Vec<[f32; 2]> = (0..=36)
+        .map(|i| {
+            let a = (i as f32 / 36.0) * std::f32::consts::TAU;
+            [0.5 + 0.2 * a.cos(), 0.5 + 0.2 * a.sin()]
+        })
+        .collect();
+    eng.handle_c2s(
+        drawer_conn,
+        &serde_json::to_string(&C2S::Stroke {
+            stroke: Stroke { c: 2, sz: 2, erase: false, pts: circle_pts },
+        })
+        .unwrap(),
+        now as f64,
+    );
+    eng.handle_c2s(
+        drawer_conn,
+        &serde_json::to_string(&C2S::Stroke {
+            stroke: Stroke {
+                c: 4,
+                sz: 1,
+                erase: false,
+                pts: vec![[0.1, 0.1], [0.4, 0.1], [0.4, 0.4], [0.1, 0.4], [0.1, 0.1]],
+            },
+        })
+        .unwrap(),
+        now as f64,
+    );
+    let draw_snap = match parse_s2c(&eng.snapshot_for(0, now as f64)) {
+        S2C::Snapshot { snap } => snap.draw.unwrap(),
+        _ => panic!("expected snapshot"),
+    };
+    assert_eq!(draw_snap.strokes.len(), 2);
+    assert_eq!(draw_snap.strokes[0].pts.len(), 37);
+    assert_eq!(draw_snap.strokes[1].pts.len(), 5);
+
+    // Bob leaves mid-game -> auto-pauses
+    let leave_out = parse_out(&eng.handle_c2s(
+        2,
+        &serde_json::to_string(&C2S::Leave).unwrap(),
+        now as f64,
+    ));
+    assert!(!leave_out.should_delete);
+    let after_leave = match parse_s2c(&eng.snapshot_for(0, now as f64)) {
+        S2C::Snapshot { snap } => snap,
+        _ => panic!("expected snapshot"),
+    };
+    assert!(after_leave.paused.is_some());
+}
+
