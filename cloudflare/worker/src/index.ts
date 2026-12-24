@@ -73,8 +73,7 @@ export default {
 
       const forwardUrl = new URL(request.url);
       forwardUrl.searchParams.set("code", code);
-      const forwardReq = new Request(forwardUrl.toString(), request);
-      return stub.fetch(forwardReq);
+      return stub.fetch(forwardUrl.toString(), request);
     }
 
     return jsonResponse({ error: "Not found" }, 404);

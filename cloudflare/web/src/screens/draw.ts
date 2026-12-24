@@ -41,7 +41,7 @@ export function renderDrawScreen(
   snap: Snapshot,
   dv: DrawView,
   ctx: DrawUiContext
-): () => void {
+): { destroy: () => void; canvas: InteractiveCanvasHandle | null } {
   const isHost = snap.host === snap.you;
   const me = playerOf(snap.players, snap.you);
   const paused = dv.paused;
@@ -357,7 +357,10 @@ export function renderDrawScreen(
     }
   });
 
-  return () => {
-    canvasHandle?.destroy();
+  return {
+    destroy: () => {
+      canvasHandle?.destroy();
+    },
+    canvas: canvasHandle,
   };
 }

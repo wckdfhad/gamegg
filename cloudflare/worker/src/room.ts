@@ -24,6 +24,7 @@ interface EngineStepResult {
   messages: OutboundMsg[];
   next_alarm_ms: number | null;
   should_delete: boolean;
+  persist?: boolean;
 }
 
 const STORAGE_CODE_KEY = "room_code";
@@ -37,11 +38,6 @@ export class RoomDO extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const code = url.searchParams.get("code")?.trim().toUpperCase();
-    if (code && !this.roomCode) {
-      this.roomCode = code;
-      await this.ctx.storage.put(STORAGE_CODE_KEY, code);
-    }
-
     const upgradeHeader = request.headers.get("Upgrade");
     if (!upgradeHeader || upgradeHeader.toLowerCase() !== "websocket") {
       return new Response("Expected WebSocket upgrade", { status: 426 });
@@ -51,7 +47,12 @@ export class RoomDO extends DurableObject<Env> {
     const [client, server] = Object.values(pair);
 
     const nextConnId = ((await this.ctx.storage.get<number>(STORAGE_NEXT_CONN_KEY)) ?? 0) + 1;
-    await this.ctx.storage.put(STORAGE_NEXT_CONN_KEY, nextConnId);
+    const batch: Record<string, unknown> = { [STORAGE_NEXT_CONN_KEY]: nextConnId };
+    if (code && !this.roomCode) {
+      this.roomCode = code;
+      batch[STORAGE_CODE_KEY] = code;
+    }
+    await this.ctx.storage.put(batch);
 
     const attachment: WsAttachment = { connId: nextConnId };
     server.serializeAttachment(attachment);
@@ -70,10 +71,19 @@ export class RoomDO extends DurableObject<Env> {
     const text =
       typeof message === "string" ? message : new TextDecoder().decode(message);
 
-    const nowMs = Date.now();
-    const engine = await this.ensureEngine(nowMs);
-    const resultJson = engine.handle_c2s(attachment.connId, text, nowMs);
-    await this.applyResult(engine, resultJson);
+    try {
+      const nowMs = Date.now();
+      const engine = await this.ensureEngine(nowMs);
+      const resultJson = engine.handle_c2s(attachment.connId, text, nowMs);
+      await this.applyResult(engine, resultJson);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Server error";
+      try {
+        ws.send(JSON.stringify({ t: "error", msg }));
+      } catch {
+        // ignore send failure
+      }
+    }
   }
 
   async webSocketClose(
@@ -160,7 +170,9 @@ export class RoomDO extends DurableObject<Env> {
       return;
     }
 
-    await this.ctx.storage.put(STORAGE_STATE_KEY, engine.export_state());
+    if (parsed.persist !== false) {
+      await this.ctx.storage.put(STORAGE_STATE_KEY, engine.export_state());
+    }
 
     if (parsed.next_alarm_ms !== null && parsed.next_alarm_ms !== undefined) {
       const alarmTime = Math.max(Date.now(), Math.floor(parsed.next_alarm_ms));

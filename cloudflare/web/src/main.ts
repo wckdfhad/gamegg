@@ -1,5 +1,6 @@
 import './styles.css';
-import type { DrawToolState } from './canvas';
+import type { DrawToolState, InteractiveCanvasHandle } from './canvas';
+import { renderChatMessagesHtml, scrollChatToBottom } from './components/chat';
 import {
   buildInviteUrl,
   clearSession,
@@ -91,6 +92,7 @@ const state: AppState = {
 
 const timer = new PhaseTimer();
 let cleanupCurrentScreen: (() => void) | null = null;
+let activeDraw: { key: string; handle: InteractiveCanvasHandle } | null = null;
 
 const net = new GameNet({
   onStatus(status, label) {
@@ -278,18 +280,33 @@ function connectResume(): void {
 
 function render(): void {
   // Preserve active text input focus & value across snapshot re-renders
-  const active = document.activeElement as HTMLInputElement | null;
-  const activeId = active && active.tagName === 'INPUT' ? active.id : null;
+  const active = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null;
+  const activeId = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA') ? active.id : null;
   const activeVal = activeId ? active!.value : null;
   const selStart = activeId ? active!.selectionStart : null;
   const selEnd = activeId ? active!.selectionEnd : null;
+
+  const snap = state.snap;
+  if (snap?.in_game === 'draw' && snap.draw && snap.draw.phase === 'drawing' && activeDraw) {
+    const dv = snap.draw;
+    const drawKey = `${dv.phase}:${dv.phase_seq}:${state.mobileTab}:${state.drawerOpen}:${dv.paused ?? ''}:${dv.you_guessed}:${state.drawTool.color}:${state.drawTool.size}:${state.drawTool.eraser}`;
+    if (activeDraw.key === drawKey) {
+      activeDraw.handle.update(dv.strokes, dv.can_draw && !dv.paused);
+      const chatList = document.getElementById('draw-chat-list');
+      if (chatList) {
+        chatList.innerHTML = renderChatMessagesHtml(dv.chat, snap.you);
+        scrollChatToBottom(chatList);
+      }
+      return;
+    }
+  }
 
   if (cleanupCurrentScreen) {
     cleanupCurrentScreen();
     cleanupCurrentScreen = null;
   }
+  activeDraw = null;
 
-  const snap = state.snap;
   if (!snap) {
     renderWelcomeScreen(
       appRoot,
@@ -348,7 +365,8 @@ function render(): void {
       send,
     });
   } else if (snap.in_game === 'draw' && snap.draw) {
-    cleanupCurrentScreen = renderDrawScreen(appRoot, snap, snap.draw, {
+    const dv = snap.draw;
+    const res = renderDrawScreen(appRoot, snap, dv, {
       mobileTab: state.mobileTab,
       drawerOpen: state.drawerOpen,
       tool: state.drawTool,
@@ -370,6 +388,13 @@ function render(): void {
       onLeave: leaveRoom,
       send,
     });
+    cleanupCurrentScreen = res.destroy;
+    if (res.canvas && dv.phase === 'drawing') {
+      activeDraw = {
+        key: `${dv.phase}:${dv.phase_seq}:${state.mobileTab}:${state.drawerOpen}:${dv.paused ?? ''}:${dv.you_guessed}:${state.drawTool.color}:${state.drawTool.size}:${state.drawTool.eraser}`,
+        handle: res.canvas,
+      };
+    }
   } else if (snap.in_game === 'phone' && snap.phone) {
     cleanupCurrentScreen = renderPhoneScreen(appRoot, snap, snap.phone, {
       mobileTab: state.mobileTab,
@@ -429,7 +454,7 @@ function render(): void {
 
   // Restore active input focus & caret if still present
   if (activeId) {
-    const el = document.getElementById(activeId) as HTMLInputElement | null;
+    const el = document.getElementById(activeId) as HTMLInputElement | HTMLTextAreaElement | null;
     if (el && !el.disabled) {
       el.focus();
       if (activeVal !== null && activeId !== 'welcome-code' && activeId !== 'welcome-name') {

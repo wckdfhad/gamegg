@@ -99,7 +99,7 @@ export function resolveWsUrl(code?: string | null): string {
   const envUrl = (import.meta.env.VITE_WS_URL as string | undefined)?.trim();
   let base: string;
   if (envUrl) {
-    base = envUrl;
+    base = envUrl.replace(/^https:\/\//i, 'wss://').replace(/^http:\/\//i, 'ws://');
   } else {
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     base = `${proto}//${window.location.host}/ws`;
@@ -122,6 +122,7 @@ export interface NetCallbacks {
 export class GameNet {
   private ws: WebSocket | null = null;
   private pingTimer: number | null = null;
+  private connectTimer: number | null = null;
   private callbacks: NetCallbacks;
 
   constructor(callbacks: NetCallbacks) {
@@ -130,14 +131,36 @@ export class GameNet {
 
   connect(code: string | null, hello: Extract<C2S, { t: 'hello' }>): void {
     this.disconnect(false);
-    const url = resolveWsUrl(code);
+    let url: string;
+    try {
+      url = resolveWsUrl(code);
+    } catch {
+      this.callbacks.onStatus('disconnected');
+      this.callbacks.onClose('Invalid WebSocket URL.');
+      return;
+    }
     this.callbacks.onStatus('connecting', code ? `Joining room ${code}…` : 'Creating room…');
 
-    const ws = new WebSocket(url);
+    let ws: WebSocket;
+    try {
+      ws = new WebSocket(url);
+    } catch (err) {
+      this.callbacks.onStatus('disconnected');
+      this.callbacks.onClose(err instanceof Error ? err.message : 'Failed to open WebSocket.');
+      return;
+    }
     this.ws = ws;
+
+    this.connectTimer = window.setTimeout(() => {
+      if (this.ws !== ws || ws.readyState === WebSocket.OPEN) return;
+      this.disconnect(false);
+      this.callbacks.onStatus('disconnected');
+      this.callbacks.onClose('Connection timed out.');
+    }, 10000);
 
     ws.onopen = () => {
       if (this.ws !== ws) return;
+      this.stopConnectTimer();
       this.callbacks.onStatus('connected');
       this.send(hello);
       this.startPing();
@@ -160,6 +183,7 @@ export class GameNet {
 
     ws.onclose = (ev) => {
       if (this.ws !== ws) return;
+      this.stopConnectTimer();
       this.stopPing();
       this.ws = null;
       this.callbacks.onStatus('disconnected');
@@ -174,6 +198,7 @@ export class GameNet {
   }
 
   disconnect(notify = true): void {
+    this.stopConnectTimer();
     this.stopPing();
     if (this.ws) {
       const ws = this.ws;
@@ -204,6 +229,13 @@ export class GameNet {
     if (this.pingTimer !== null) {
       clearInterval(this.pingTimer);
       this.pingTimer = null;
+    }
+  }
+
+  private stopConnectTimer(): void {
+    if (this.connectTimer !== null) {
+      clearTimeout(this.connectTimer);
+      this.connectTimer = null;
     }
   }
 }

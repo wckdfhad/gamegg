@@ -23,6 +23,7 @@ pub struct EngineOutput {
     pub messages: Vec<OutboundMsg>,
     pub next_alarm_ms: Option<f64>,
     pub should_delete: bool,
+    pub persist: bool,
 }
 
 #[wasm_bindgen]
@@ -53,13 +54,14 @@ impl RoomEngine {
             Ok(m) => m,
             Err(e) => {
                 Self::push_msg(&mut out, conn_id, &S2C::Error { msg: format!("Invalid message: {}", e) });
-                return self.finish_output(out);
+                return self.finish_output(out, false, false);
             }
         };
 
         match msg {
             C2S::Ping => {
                 Self::push_msg(&mut out, conn_id, &S2C::Pong);
+                return self.finish_output(out, false, false);
             }
             C2S::Hello { name, avatar, code, create, resume } => {
                 self.handle_hello(conn_id, name, avatar, code, create, resume, now, &mut out);
@@ -75,7 +77,7 @@ impl RoomEngine {
             other => {
                 let Some(pid) = self.room.player_by_conn(conn_id as u64).map(|p| p.id) else {
                     Self::push_msg(&mut out, conn_id, &S2C::Error { msg: "Join or create a room first.".into() });
-                    return self.finish_output(out);
+                    return self.finish_output(out, false, false);
                 };
                 if let Err(e) = self.room.handle_msg(pid, other, now) {
                     Self::push_msg(&mut out, conn_id, &S2C::Error { msg: e });
@@ -83,11 +85,12 @@ impl RoomEngine {
             }
         }
 
+        let mutated = self.room.dirty;
         if self.room.dirty {
             self.broadcast_snapshots(now, &mut out);
             self.room.dirty = false;
         }
-        self.finish_output(out)
+        self.finish_output(out, mutated, true)
     }
 
     pub fn on_disconnect(&mut self, conn_id: u32, now_ms: f64) -> String {
@@ -96,22 +99,24 @@ impl RoomEngine {
         if let Some(pid) = self.room.player_by_conn(conn_id as u64).map(|p| p.id) {
             self.room.disconnect(pid, now);
         }
+        let mutated = self.room.dirty;
         if self.room.dirty {
             self.broadcast_snapshots(now, &mut out);
             self.room.dirty = false;
         }
-        self.finish_output(out)
+        self.finish_output(out, mutated, true)
     }
 
     pub fn tick(&mut self, now_ms: f64) -> String {
         let now = now_ms as i64;
         let mut out: Vec<OutboundMsg> = Vec::new();
         self.room.tick(now);
+        let mutated = self.room.dirty;
         if self.room.dirty {
             self.broadcast_snapshots(now, &mut out);
             self.room.dirty = false;
         }
-        self.finish_output(out)
+        self.finish_output(out, mutated, true)
     }
 
     pub fn next_alarm_ms(&self) -> Option<f64> {
@@ -141,13 +146,14 @@ impl RoomEngine {
         }
     }
 
-    fn finish_output(&self, messages: Vec<OutboundMsg>) -> String {
+    fn finish_output(&self, messages: Vec<OutboundMsg>, persist: bool, allow_delete: bool) -> String {
         let out = EngineOutput {
             messages,
             next_alarm_ms: self.next_alarm_ms(),
-            should_delete: self.room.should_be_deleted(),
+            should_delete: allow_delete && self.room.should_be_deleted(),
+            persist,
         };
-        serde_json::to_string(&out).unwrap_or_else(|_| r#"{"messages":[],"next_alarm_ms":null,"should_delete":false}"#.into())
+        serde_json::to_string(&out).unwrap_or_else(|_| r#"{"messages":[],"next_alarm_ms":null,"should_delete":false,"persist":false}"#.into())
     }
 
     fn broadcast_snapshots(&self, now: i64, out: &mut Vec<OutboundMsg>) {
