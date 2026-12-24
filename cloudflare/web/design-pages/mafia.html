@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>GameGG — Mafia (Design Preview)</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <div class="app-shell">
+        <header class="topbar">
+          <div class="topbar-left">
+            <div class="topbar-logo">
+              <svg width="32" height="32" viewBox="0 0 64 64" fill="none"><rect width="64" height="64" rx="18" fill="#7C5CFF"/><circle cx="22" cy="25" r="5.5" fill="#0C0D15"/><circle cx="42" cy="25" r="5.5" fill="#0C0D15"/><circle cx="32" cy="43" r="7" fill="#0C0D15"/></svg>
+            </div>
+            <div class="topbar-titles">
+              <div class="topbar-title">Mafia · Day 2 · Voting</div>
+              <div class="topbar-sub">Room K7QP · Day 2 · 5 alive of 6</div>
+            </div>
+          </div>
+          <div class="topbar-right">
+            <button class="btn btn-pill topbar-share"><span class="hide-mobile">Share link</span><span class="show-mobile-only">Share</span></button>
+            <div class="room-pill"><span class="hide-mobile">Room </span><strong>K7QP</strong></div>
+            <div class="timer-pill">
+              <div class="timer-row"><span class="timer-clock">0:32</span></div>
+              <div class="timer-bar"><div class="timer-bar-fill" style="width: 71%"></div></div>
+            </div>
+            <button class="btn btn-secondary topbar-pause">Pause</button>
+            <button class="btn btn-danger topbar-leave">Leave</button>
+          </div>
+        </header>
+
+        <main class="three-col-layout">
+          <section class="panel col-players">
+            <div class="role-card">
+              <div class="role-card-head">
+                <span class="eyebrow">YOUR ROLE</span>
+                <span class="badge badge-good">Town</span>
+              </div>
+              <h2 class="role-title">Detective</h2>
+              <div class="role-status is-alive">Alive</div>
+              <p class="role-desc">Each Night you investigate one living player and learn whether they appear 'Mafia' or 'Not Mafia'.</p>
+            </div>
+            <div class="panel-inset side-subpanel">
+              <div class="eyebrow">PRIVATE NOTES</div>
+              <ul class="notes-list">
+                <li>Night 1: Sam appears Not Mafia.</li>
+              </ul>
+            </div>
+          </section>
+
+          <section class="panel col-center is-mobile-active">
+            <div class="phase-banner">
+              <div class="phase-banner-title">Day 2 · Voting</div>
+              <div class="phase-banner-desc">Vote for a living player or Skip (2/5 voted).</div>
+            </div>
+
+            <div class="panel-inset report-box">
+              <div class="report-line">Bot Zoe (Villager) was killed during the night.</div>
+            </div>
+
+            <div class="mafia-controls-bar">
+              <button type="button" class="btn btn-warn">Skip Vote</button>
+            </div>
+
+            <div class="mafia-player-grid">
+              <div class="mafia-card is-you">
+                <div class="mafia-card-top">
+                  <svg width="36" height="36" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="36" r="18" fill="#7C5CFF"/></svg>
+                  <div class="mafia-card-meta">
+                    <div class="mafia-card-name">Alex <span class="badge badge-accent">You</span></div>
+                    <div class="mafia-card-tags"><span class="badge badge-cyan">Voted</span></div>
+                  </div>
+                </div>
+              </div>
+              <div class="mafia-card is-targeted">
+                <div class="mafia-card-top">
+                  <svg width="36" height="36" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="36" r="18" fill="#3DDC97"/></svg>
+                  <div class="mafia-card-meta">
+                    <div class="mafia-card-name">Maya</div>
+                    <div class="mafia-card-tags"><span class="badge badge-warn">2 votes</span></div>
+                  </div>
+                </div>
+                <div class="mafia-card-actions">
+                  <button type="button" class="btn btn-warn btn-sm">Voted ✓</button>
+                </div>
+              </div>
+              <div class="mafia-card">
+                <div class="mafia-card-top">
+                  <svg width="36" height="36" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="36" r="18" fill="#22D3EE"/></svg>
+                  <div class="mafia-card-meta">
+                    <div class="mafia-card-name">Sam</div>
+                  </div>
+                </div>
+                <div class="mafia-card-actions">
+                  <button type="button" class="btn btn-secondary btn-sm">Vote</button>
+                </div>
+              </div>
+              <div class="mafia-card is-dead">
+                <div class="mafia-card-top">
+                  <svg width="36" height="36" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="36" r="18" fill="#FF5D8F"/></svg>
+                  <div class="mafia-card-meta">
+                    <div class="mafia-card-name">Bot Zoe</div>
+                    <div class="mafia-card-tags"><span class="badge badge-bad">Dead</span><span class="badge badge-muted">Villager</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel col-chat">
+            <div class="side-tabs">
+              <button type="button" class="side-tab-btn is-active">Public</button>
+              <button type="button" class="side-tab-btn">Log</button>
+            </div>
+            <div class="chat-box">
+              <div class="chat-list">
+                <div class="chat-msg is-system">Day 2 voting has begun.</div>
+                <div class="chat-msg is-me"><span class="chat-author">Alex:</span><span class="chat-text">Sam is clear, I checked Night 1.</span></div>
+                <div class="chat-msg"><span class="chat-author">Sam:</span><span class="chat-text">Maya has been super quiet!</span></div>
+              </div>
+              <form class="chat-form">
+                <input type="text" class="input chat-input" placeholder="Say something to the town…" />
+                <button type="submit" class="btn btn-primary chat-send">Send</button>
+              </form>
+            </div>
+          </section>
+        </main>
+
+        <nav class="mobile-tabs">
+          <button type="button" class="mobile-tab is-active">Board</button>
+          <button type="button" class="mobile-tab">Role &amp; Notes</button>
+          <button type="button" class="mobile-tab">Chat &amp; Log</button>
+        </nav>
+      </div>
+    </div>
+  </body>
+</html>

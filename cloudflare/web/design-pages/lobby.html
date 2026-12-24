@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>GameGG — Party Lobby (Design Preview)</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <div class="app-shell">
+        <header class="topbar">
+          <div class="topbar-left">
+            <div class="topbar-logo">
+              <svg width="32" height="32" viewBox="0 0 64 64" fill="none"><rect width="64" height="64" rx="18" fill="#7C5CFF"/><circle cx="22" cy="25" r="5.5" fill="#0C0D15"/><circle cx="42" cy="25" r="5.5" fill="#0C0D15"/><circle cx="32" cy="43" r="7" fill="#0C0D15"/></svg>
+            </div>
+            <div class="topbar-titles">
+              <div class="topbar-title">Party lobby</div>
+              <div class="topbar-sub">Party lobby · 6 players · host is Alex</div>
+            </div>
+          </div>
+          <div class="topbar-right">
+            <div class="topbar-me hide-mobile">
+              <span class="topbar-me-name">Alex</span>
+              <svg width="30" height="30" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="36" r="18" fill="#7C5CFF"/><circle cx="26" cy="34" r="2.8" fill="#0C0D15"/><circle cx="38" cy="34" r="2.8" fill="#0C0D15"/><path d="M27 41 Q32 45 37 41" stroke="#0C0D15" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>
+            </div>
+            <button class="btn btn-pill topbar-share"><span class="hide-mobile">Share link</span><span class="show-mobile-only">Share</span></button>
+            <div class="room-pill"><span class="hide-mobile">Room </span><strong>K7QP</strong></div>
+            <button class="btn btn-danger topbar-leave">Leave</button>
+          </div>
+        </header>
+
+        <main class="three-col-layout lobby-layout">
+          <section class="panel col-players">
+            <div class="panel-head">
+              <h3>Players</h3>
+              <span class="muted-count">6/20</span>
+            </div>
+            <div class="player-list">
+              <div class="player-row is-you">
+                <div class="player-av"><svg width="36" height="36" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="36" r="18" fill="#7C5CFF"/><circle cx="26" cy="34" r="2.8" fill="#0C0D15"/><circle cx="38" cy="34" r="2.8" fill="#0C0D15"/></svg></div>
+                <div class="player-info">
+                  <div class="player-name">Alex</div>
+                  <div class="player-badges"><span class="badge badge-warn">Host</span><span class="badge badge-accent">You</span><span class="badge badge-good">Ready</span></div>
+                </div>
+              </div>
+              <div class="player-row">
+                <div class="player-av"><svg width="36" height="36" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="36" r="18" fill="#22D3EE"/><circle cx="26" cy="34" r="2.8" fill="#0C0D15"/><circle cx="38" cy="34" r="2.8" fill="#0C0D15"/></svg></div>
+                <div class="player-info">
+                  <div class="player-name">Sam</div>
+                  <div class="player-badges"><span class="badge badge-good">Ready</span></div>
+                </div>
+                <button type="button" class="btn btn-pill btn-icon-sm">✕</button>
+              </div>
+              <div class="player-row">
+                <div class="player-av"><svg width="36" height="36" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="36" r="18" fill="#3DDC97"/><circle cx="26" cy="34" r="2.8" fill="#0C0D15"/><circle cx="38" cy="34" r="2.8" fill="#0C0D15"/></svg></div>
+                <div class="player-info">
+                  <div class="player-name">Maya</div>
+                  <div class="player-badges"><span class="badge badge-muted">Not ready</span></div>
+                </div>
+                <button type="button" class="btn btn-pill btn-icon-sm">✕</button>
+              </div>
+              <div class="player-row">
+                <div class="player-av"><svg width="36" height="36" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="36" r="18" fill="#FFC857"/><circle cx="26" cy="34" r="2.8" fill="#0C0D15"/><circle cx="38" cy="34" r="2.8" fill="#0C0D15"/></svg></div>
+                <div class="player-info">
+                  <div class="player-name">Bot Ada</div>
+                  <div class="player-badges"><span class="badge badge-cyan">Bot</span><span class="badge badge-good">Ready</span></div>
+                </div>
+                <button type="button" class="btn btn-pill btn-icon-sm">✕</button>
+              </div>
+              <div class="player-row">
+                <div class="player-av"><svg width="36" height="36" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="36" r="18" fill="#FF7A59"/><circle cx="26" cy="34" r="2.8" fill="#0C0D15"/><circle cx="38" cy="34" r="2.8" fill="#0C0D15"/></svg></div>
+                <div class="player-info">
+                  <div class="player-name">Bot Leo</div>
+                  <div class="player-badges"><span class="badge badge-cyan">Bot</span><span class="badge badge-good">Ready</span></div>
+                </div>
+                <button type="button" class="btn btn-pill btn-icon-sm">✕</button>
+              </div>
+              <div class="player-row">
+                <div class="player-av"><svg width="36" height="36" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="36" r="18" fill="#FF5D8F"/><circle cx="26" cy="34" r="2.8" fill="#0C0D15"/><circle cx="38" cy="34" r="2.8" fill="#0C0D15"/></svg></div>
+                <div class="player-info">
+                  <div class="player-name">Bot Zoe</div>
+                  <div class="player-badges"><span class="badge badge-cyan">Bot</span><span class="badge badge-good">Ready</span></div>
+                </div>
+                <button type="button" class="btn btn-pill btn-icon-sm">✕</button>
+              </div>
+            </div>
+            <div class="panel-foot">
+              <button type="button" class="btn btn-ghost btn-full">+ Add a bot player</button>
+              <div class="foot-hint">Bots ready up automatically for solo testing.</div>
+            </div>
+          </section>
+
+          <section class="panel col-center is-mobile-active">
+            <div class="mode-selector">
+              <button type="button" class="mode-tab is-selected is-bad">
+                <span class="mode-tab-icon">🎭</span>
+                <span class="mode-tab-text"><strong>Mafia</strong><small>5–20 players</small></span>
+              </button>
+              <button type="button" class="mode-tab">
+                <span class="mode-tab-icon">✏️</span>
+                <span class="mode-tab-text"><strong>Draw &amp; Guess</strong><small>2–20 players</small></span>
+              </button>
+              <button type="button" class="mode-tab">
+                <span class="mode-tab-icon">📞</span>
+                <span class="mode-tab-text"><strong>Telephone</strong><small>2–20 players</small></span>
+              </button>
+            </div>
+
+            <div class="settings-scroll">
+              <div class="panel-inset setup-summary">
+                <div class="setup-summary-head">
+                  <span class="eyebrow">ROLE SETUP FOR 6 PLAYERS</span>
+                  <span class="setup-mode-tag">Recommended preset</span>
+                </div>
+                <div class="setup-summary-text">1 Mafioso, 1 Detective, 1 Doctor, 3 Villagers</div>
+              </div>
+
+              <div class="preset-bar">
+                <div class="btn-group">
+                  <button type="button" class="btn btn-primary">Preset</button>
+                  <button type="button" class="btn btn-secondary">Custom setup</button>
+                </div>
+                <span class="foot-hint">Recommended for current player count</span>
+              </div>
+
+              <div class="roles-columns">
+                <div>
+                  <div class="section-label is-good">TOWN ROLES</div>
+                  <div class="locked-role"><span>✓ Detective</span><span class="locked-tag">Required</span></div>
+                  <div class="locked-role"><span>✓ Doctor</span><span class="locked-tag">Required</span></div>
+                  <div class="locked-role"><span>✓ Villager</span><span class="locked-tag">×3</span></div>
+                  <label class="role-check is-checked">
+                    <input type="checkbox" checked />
+                    <span class="role-check-body"><span class="role-check-name">Vigilante</span><span class="role-check-desc">Shoot at Night</span></span>
+                  </label>
+                  <label class="role-check">
+                    <input type="checkbox" />
+                    <span class="role-check-body"><span class="role-check-name">Bodyguard</span><span class="role-check-desc">Die for your target</span></span>
+                  </label>
+                </div>
+                <div>
+                  <div class="section-label is-bad">MAFIA ROLES</div>
+                  <div class="locked-role"><span>✓ Mafioso</span><span class="locked-tag">×1</span></div>
+                  <label class="role-check">
+                    <input type="checkbox" />
+                    <span class="role-check-body"><span class="role-check-name">Godfather</span><span class="role-check-desc">Kill with the Mafia · appears innocent</span></span>
+                  </label>
+                  <label class="role-check">
+                    <input type="checkbox" />
+                    <span class="role-check-body"><span class="role-check-name">Consigliere</span><span class="role-check-desc">Learn exact role</span></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="lobby-action-bar">
+              <button type="button" class="btn btn-good ready-btn">Ready ✓</button>
+              <div class="lobby-status-msg"><span class="text-warn">Waiting on: Maya</span></div>
+              <button type="button" class="btn btn-primary start-btn">Start anyway</button>
+            </div>
+          </section>
+
+          <section class="panel col-chat">
+            <div class="panel-head">
+              <h3>Party chat</h3>
+              <span class="muted-count">everyone sees this</span>
+            </div>
+            <div class="chat-box">
+              <div class="chat-list">
+                <div class="chat-msg is-system">Alex created room K7QP.</div>
+                <div class="chat-msg"><span class="chat-author">Sam:</span><span class="chat-text">Let's play Mafia first!</span></div>
+                <div class="chat-msg is-me"><span class="chat-author">Alex:</span><span class="chat-text">Adding bots so we have 6 players.</span></div>
+              </div>
+              <form class="chat-form">
+                <input type="text" class="input chat-input" placeholder="Say something…" />
+                <button type="submit" class="btn btn-primary chat-send">Send</button>
+              </form>
+            </div>
+          </section>
+        </main>
+
+        <nav class="mobile-tabs" aria-label="Lobby sections">
+          <button type="button" class="mobile-tab is-active">Game</button>
+          <button type="button" class="mobile-tab">Players (6)</button>
+          <button type="button" class="mobile-tab">Chat</button>
+        </nav>
+      </div>
+    </div>
+  </body>
+</html>

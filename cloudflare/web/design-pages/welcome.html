@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>GameGG — Welcome (Design Preview)</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <div class="welcome-shell">
+        <div class="welcome-grid">
+          <section class="welcome-hero">
+            <div class="brand-row">
+              <svg width="52" height="52" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                <rect width="64" height="64" rx="18" fill="#7C5CFF" />
+                <circle cx="22" cy="25" r="5.5" fill="#0C0D15" />
+                <circle cx="42" cy="25" r="5.5" fill="#0C0D15" />
+                <circle cx="32" cy="43" r="7" fill="#0C0D15" />
+              </svg>
+              <h1 class="brand-title">GameGG<span class="brand-dot"></span></h1>
+            </div>
+            <p class="hero-tagline">One room. Three party games.</p>
+            <p class="hero-sub">Up to 20 friends, no account, and one character that follows you everywhere.</p>
+
+            <div class="mode-cards">
+              <div class="mode-card">
+                <div class="mode-icon is-pink">🎭</div>
+                <div>
+                  <div class="mode-card-title">Mafia</div>
+                  <div class="mode-card-desc">Hidden roles, a nervous town and a Night kill. 5–20 players, 19 optional roles.</div>
+                </div>
+              </div>
+              <div class="mode-card">
+                <div class="mode-icon is-cyan">✏️</div>
+                <div>
+                  <div class="mode-card-title">Draw &amp; Guess</div>
+                  <div class="mode-card-desc">One player draws, everyone else races to guess the word. Faster = more points.</div>
+                </div>
+              </div>
+              <div class="mode-card">
+                <div class="mode-icon is-warn">📞</div>
+                <div>
+                  <div class="mode-card-title">Telephone</div>
+                  <div class="mode-card-desc">A drawing chain: prompts become doodles, doodles become wild descriptions.</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel-inset how-box">
+              <div class="eyebrow">HOW IT WORKS</div>
+              <p class="how-text">
+                The lobby doubles as a party chatroom. Pick a mode, ready up and talk; the host runs the settings.
+                The server is authoritative and keeps every hidden role secret — you only ever see what your role is allowed to know.
+              </p>
+            </div>
+          </section>
+
+          <section class="panel welcome-form-panel">
+            <h2 class="panel-heading">Join the party</h2>
+            <p class="panel-sub">Pick a display name and a character — they show up in the lobby and every game.</p>
+
+            <div class="banner banner-accent reconnect-banner">
+              <div class="reconnect-info">
+                <strong>Previous session found</strong>
+                <span>Room <code>K7QP</code> as Alex</span>
+              </div>
+              <div class="reconnect-actions">
+                <button type="button" class="btn btn-primary">Resume</button>
+                <button type="button" class="btn btn-ghost">Forget</button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="welcome-name">DISPLAY NAME</label>
+              <div class="name-row">
+                <input id="welcome-name" type="text" class="input" maxlength="16" value="Alex" />
+                <div class="name-preview">
+                  <svg width="36" height="36" viewBox="0 0 64 64" fill="none">
+                    <circle cx="32" cy="36" r="18" fill="#7C5CFF" />
+                    <circle cx="26" cy="34" r="2.8" fill="#0C0D15" />
+                    <circle cx="38" cy="34" r="2.8" fill="#0C0D15" />
+                    <path d="M27 41 Q32 45 37 41" stroke="#0C0D15" stroke-width="2.4" stroke-linecap="round" fill="none" />
+                    <polygon points="18,22 20,10 27,16 32,8 37,16 44,10 46,22" fill="#FFC857" stroke="#C9962B" stroke-width="1.5" stroke-linejoin="round" />
+                  </svg>
+                  <span class="name-preview-text">Alex</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <div class="field-label">YOUR CHARACTER</div>
+              <div class="character-customizer">
+                <div class="char-stage panel-inset">
+                  <div class="char-stage-circle">
+                    <svg width="76" height="76" viewBox="0 0 64 64" fill="none">
+                      <circle cx="32" cy="36" r="18" fill="#7C5CFF" />
+                      <circle cx="26" cy="34" r="2.8" fill="#0C0D15" />
+                      <circle cx="38" cy="34" r="2.8" fill="#0C0D15" />
+                      <path d="M27 41 Q32 45 37 41" stroke="#0C0D15" stroke-width="2.4" stroke-linecap="round" fill="none" />
+                      <polygon points="18,22 20,10 27,16 32,8 37,16 44,10 46,22" fill="#FFC857" stroke="#C9962B" stroke-width="1.5" stroke-linejoin="round" />
+                    </svg>
+                  </div>
+                  <div class="char-stage-meta">Round · Crown</div>
+                </div>
+
+                <div class="char-pickers">
+                  <div class="picker-row">
+                    <span class="picker-label">Color</span>
+                    <div class="picker-items">
+                      <button type="button" class="color-dot is-selected" style="--dot:#7C5CFF"></button>
+                      <button type="button" class="color-dot" style="--dot:#22D3EE"></button>
+                      <button type="button" class="color-dot" style="--dot:#3DDC97"></button>
+                      <button type="button" class="color-dot" style="--dot:#FFC857"></button>
+                      <button type="button" class="color-dot" style="--dot:#FF7A59"></button>
+                      <button type="button" class="color-dot" style="--dot:#FF5D8F"></button>
+                    </div>
+                  </div>
+                  <div class="picker-row">
+                    <span class="picker-label">Body</span>
+                    <div class="picker-items">
+                      <button type="button" class="char-opt is-selected">Round</button>
+                      <button type="button" class="char-opt">Tall</button>
+                      <button type="button" class="char-opt">Star</button>
+                      <button type="button" class="char-opt">Cat</button>
+                    </div>
+                  </div>
+                  <div class="picker-row">
+                    <span class="picker-label">Hat</span>
+                    <div class="picker-items">
+                      <button type="button" class="char-opt">None</button>
+                      <button type="button" class="char-opt">Cap</button>
+                      <button type="button" class="char-opt">Top hat</button>
+                      <button type="button" class="char-opt is-selected">Crown</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="welcome-actions">
+              <button type="button" class="btn btn-primary btn-lg create-btn">Create Room</button>
+              <div class="join-divider"><span>or join with a room code</span></div>
+              <form class="join-form">
+                <input type="text" class="input code-input" maxlength="6" placeholder="ROOM CODE" value="K7QP" />
+                <button type="submit" class="btn btn-good btn-lg">Join Room</button>
+              </form>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

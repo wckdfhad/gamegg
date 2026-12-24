@@ -101,8 +101,6 @@ const net = new GameNet({
       render();
     } else if (status === 'connected') {
       state.connectingLabel = null;
-    } else {
-      state.connectingLabel = null;
     }
   },
   onMessage(msg: S2C) {
@@ -197,12 +195,12 @@ const net = new GameNet({
     }
   },
   onClose(reason) {
+    state.connectingLabel = null;
     if (state.snap) {
       state.snap = null;
       state.notice = `Disconnected: ${reason}. You can resume your session below.`;
       render();
-    } else if (state.connectingLabel) {
-      state.connectingLabel = null;
+    } else if (!state.snap) {
       state.notice = `Could not connect: ${reason}`;
       render();
     }

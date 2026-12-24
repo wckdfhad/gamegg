@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>GameGG — Telephone (Design Preview)</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <div class="app-shell">
+        <header class="topbar">
+          <div class="topbar-left">
+            <div class="topbar-logo">
+              <svg width="32" height="32" viewBox="0 0 64 64" fill="none"><rect width="64" height="64" rx="18" fill="#7C5CFF"/><circle cx="22" cy="25" r="5.5" fill="#0C0D15"/><circle cx="42" cy="25" r="5.5" fill="#0C0D15"/><circle cx="32" cy="43" r="7" fill="#0C0D15"/></svg>
+            </div>
+            <div class="topbar-titles">
+              <div class="topbar-title">Telephone · Draw it!</div>
+              <div class="topbar-sub">Step 2 of 4 · Cycle 1 of 2</div>
+            </div>
+          </div>
+          <div class="topbar-right">
+            <button class="btn btn-pill topbar-share"><span class="hide-mobile">Share link</span><span class="show-mobile-only">Share</span></button>
+            <div class="room-pill"><span class="hide-mobile">Room </span><strong>K7QP</strong></div>
+            <div class="timer-pill">
+              <div class="timer-row"><span class="timer-clock">0:48</span></div>
+              <div class="timer-bar"><div class="timer-bar-fill" style="width: 69%"></div></div>
+            </div>
+            <button class="btn btn-danger topbar-leave">Leave</button>
+          </div>
+        </header>
+
+        <main class="three-col-layout">
+          <section class="panel col-players">
+            <div class="panel-head">
+              <h3>THE CHAIN</h3>
+              <span class="muted-count">CYCLE 1/2</span>
+            </div>
+            <div class="chain-steps">
+              <div class="chain-step is-done">
+                <span class="chain-dot">✓</span>
+                <div><div class="chain-step-title">Write a prompt</div><div class="chain-step-sub">a starting idea</div></div>
+              </div>
+              <div class="chain-step is-current">
+                <span class="chain-dot">2</span>
+                <div><div class="chain-step-title">Draw it</div><div class="chain-step-sub">turn words into doodles</div></div>
+              </div>
+              <div class="chain-step">
+                <span class="chain-dot">3</span>
+                <div><div class="chain-step-title">Describe it</div><div class="chain-step-sub">turn doodles into words</div></div>
+              </div>
+              <div class="chain-step">
+                <span class="chain-dot">4</span>
+                <div><div class="chain-step-title">Draw it</div><div class="chain-step-sub">turn words into doodles</div></div>
+              </div>
+            </div>
+            <div class="panel-inset info-card" style="margin-top: auto">
+              <div class="eyebrow">HOW IT WORKS</div>
+              <p class="foot-hint" style="margin-top: 6px">Read the prompt you received and draw it. Don't write the answer on the canvas!</p>
+            </div>
+          </section>
+
+          <section class="panel col-center is-mobile-active">
+            <div class="phase-banner is-compact">
+              <div class="phase-banner-title">Draw: "A penguin riding a skateboard on Mars"</div>
+              <div class="phase-banner-desc">Draw the prompt below, then press Done when finished.</div>
+            </div>
+
+            <div class="canvas-stage">
+              <canvas id="phone-preview-canvas" class="draw-canvas"></canvas>
+            </div>
+
+            <div class="draw-toolbar">
+              <div class="toolbar-group">
+                <button type="button" class="swatch-btn is-active" style="--swatch:#1B1D2A"></button>
+                <button type="button" class="swatch-btn" style="--swatch:#E5484D"></button>
+                <button type="button" class="swatch-btn" style="--swatch:#F5A524"></button>
+                <button type="button" class="swatch-btn" style="--swatch:#30A46C"></button>
+                <button type="button" class="swatch-btn" style="--swatch:#3E8BFF"></button>
+                <button type="button" class="swatch-btn" style="--swatch:#8E4EC6"></button>
+              </div>
+              <div class="toolbar-group">
+                <button type="button" class="btn btn-tool is-active">Thin</button>
+                <button type="button" class="btn btn-tool">Thick</button>
+                <button type="button" class="btn btn-tool">Eraser</button>
+              </div>
+              <div class="toolbar-group">
+                <button type="button" class="btn btn-tool">Undo</button>
+                <button type="button" class="btn btn-tool btn-tool-danger">Clear</button>
+              </div>
+            </div>
+
+            <div class="phone-submit-row">
+              <button type="button" class="btn btn-primary btn-lg">I'm Done Drawing</button>
+            </div>
+          </section>
+
+          <section class="panel col-chat">
+            <div class="panel-head">
+              <h3>PLAYERS</h3>
+              <span class="muted-count">2/4 READY</span>
+            </div>
+            <div class="player-list">
+              <div class="player-row is-you">
+                <div class="player-av"><svg width="32" height="32" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="36" r="18" fill="#7C5CFF"/></svg></div>
+                <div class="player-info"><div class="player-name">Alex (you)</div></div>
+                <span class="badge badge-muted">Working…</span>
+              </div>
+              <div class="player-row">
+                <div class="player-av"><svg width="32" height="32" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="36" r="18" fill="#22D3EE"/></svg></div>
+                <div class="player-info"><div class="player-name">Sam</div></div>
+                <span class="badge badge-good">Done ✓</span>
+              </div>
+              <div class="player-row">
+                <div class="player-av"><svg width="32" height="32" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="36" r="18" fill="#3DDC97"/></svg></div>
+                <div class="player-info"><div class="player-name">Maya</div></div>
+                <span class="badge badge-good">Done ✓</span>
+              </div>
+            </div>
+          </section>
+        </main>
+
+        <nav class="mobile-tabs">
+          <button type="button" class="mobile-tab is-active">Workspace</button>
+          <button type="button" class="mobile-tab">Chain</button>
+          <button type="button" class="mobile-tab">Players</button>
+        </nav>
+      </div>
+    </div>
+    <script>
+      const c = document.getElementById('phone-preview-canvas');
+      if (c) {
+        c.width = 640; c.height = 400;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#F6F6FB'; ctx.fillRect(0, 0, 640, 400);
+        ctx.strokeStyle = '#E5484D'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(60, 320); ctx.quadraticCurveTo(320, 290, 580, 320); ctx.stroke();
+      }
+    </script>
+  </body>
+</html>
