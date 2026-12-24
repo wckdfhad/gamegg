@@ -100,6 +100,8 @@ export function resolveWsUrl(code?: string | null): string {
   let base: string;
   if (envUrl) {
     base = envUrl.replace(/^https:\/\//i, 'wss://').replace(/^http:\/\//i, 'ws://');
+  } else if (window.location.hostname.endsWith('.pages.dev')) {
+    base = 'wss://gamegg-worker.mailio-support.workers.dev/ws';
   } else {
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     base = `${proto}//${window.location.host}/ws`;
