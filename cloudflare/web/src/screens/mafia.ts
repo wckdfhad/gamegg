@@ -14,6 +14,7 @@ import type { MobileTab } from './lobby';
 export interface MafiaUiContext {
   mobileTab: MobileTab;
   drawerOpen: boolean;
+  unreadChat: number;
   sideTab: 'public' | 'mafia' | 'dead' | 'seance' | 'log';
   remainingMs: number;
   timerFraction: number;
@@ -62,7 +63,7 @@ export function renderMafiaScreen(root: HTMLElement, snap: Snapshot, mv: MafiaVi
     remainingMs: ctx.remainingMs,
     timerFraction: ctx.timerFraction,
     paused,
-    canPause: !mv.finished,
+    canPause: isHost && !mv.finished,
     showDrawerToggle: true,
     drawerOpen: ctx.drawerOpen,
   });
@@ -183,46 +184,31 @@ export function renderMafiaScreen(root: HTMLElement, snap: Snapshot, mv: MafiaVi
   const canMafiaVote = mv.phase === 'night' && mv.alive && !paused && mv.can_mafia_vote;
   const canDayVote = mv.phase === 'voting' && mv.alive && !paused;
 
-  // Center column: Phase banner, Reports, Action bar, Player Grid
+  const phaseDesc = paused
+    ? formatPaused(paused)
+    : mv.phase === 'night'
+    ? mv.alive
+      ? mv.action_prompt || 'The town sleeps. Choose your night action if you have one.'
+      : 'You are dead. Watch and use dead chat if enabled.'
+    : mv.phase === 'discussion'
+    ? mv.alive
+      ? `Debate, accuse, and defend (${mv.living_count} alive). Voting follows.`
+      : 'You are dead and cannot speak in public chat.'
+    : mv.alive
+    ? `Vote for a living player or Skip — ${mv.voted_ids.length}/${mv.living_count} voted${mv.your_vote !== undefined ? ' · you voted ✓' : ''}.`
+    : 'You are dead and cannot vote.';
+
+  // Center column: Latest Events + Phase status at top, Reports, Action bar, Player Grid
   const centerHtml = `
     <section class="panel col-center ${ctx.mobileTab === 'game' ? 'is-mobile-active' : ''}">
-      ${
-        paused
-          ? `<div class="banner banner-warn"><strong>${escapeHtml(formatPaused(paused))}</strong></div>`
-          : `<div class="phase-banner">
-              <div class="phase-banner-title">${escapeHtml(phaseTitle(mv))}</div>
-              <div class="phase-banner-desc">
-                ${
-                  mv.phase === 'night'
-                    ? mv.alive
-                      ? escapeHtml(mv.action_prompt || 'The town sleeps. Choose your night action if you have one.')
-                      : 'You are dead. Watch and use dead chat if enabled.'
-                    : mv.phase === 'discussion'
-                    ? mv.alive
-                      ? `Debate, accuse, and defend (${mv.living_count} alive). Voting follows.`
-                      : 'You are dead and cannot speak in public chat.'
-                    : mv.alive
-                    ? `Vote for a living player or Skip — ${mv.voted_ids.length}/${mv.living_count} voted${mv.your_vote !== undefined ? ' · you voted ✓' : ''}.`
-                    : 'You are dead and cannot vote.'
-                }
-              </div>
-            </div>`
-      }
-
-      ${
-        mv.phase !== 'night' && (mv.morning_report.length > 0 || mv.vote_report)
-          ? `<div class="panel-inset report-box">
-              ${mv.morning_report.map((l) => `<div class="report-line">${escapeHtml(l)}</div>`).join('')}
-              ${mv.vote_report ? `<div class="report-line is-accent">${escapeHtml(mv.vote_report)}</div>` : ''}
-            </div>`
-          : ''
-      }
-
-      ${
-        mv.log.length > 0
-          ? `<div class="panel-inset mafia-events-box">
-              <div class="eyebrow">LATEST EVENTS</div>
-              <div class="mafia-events-list">
+      <div class="panel-inset mafia-events-box ${paused ? 'is-paused' : ''}">
+        <div class="mafia-events-head">
+          <span class="eyebrow">${escapeHtml(phaseTitle(mv))} · LATEST EVENTS</span>
+          <span class="mafia-events-status">${escapeHtml(phaseDesc)}</span>
+        </div>
+        ${
+          mv.log.length > 0
+            ? `<div class="mafia-events-list">
                 ${mv.log
                   .slice(-4)
                   .reverse()
@@ -235,7 +221,16 @@ export function renderMafiaScreen(root: HTMLElement, snap: Snapshot, mv: MafiaVi
                   `
                   )
                   .join('')}
-              </div>
+              </div>`
+            : ''
+        }
+      </div>
+
+      ${
+        mv.phase !== 'night' && (mv.morning_report.length > 0 || mv.vote_report)
+          ? `<div class="panel-inset report-box">
+              ${mv.morning_report.map((l) => `<div class="report-line">${escapeHtml(l)}</div>`).join('')}
+              ${mv.vote_report ? `<div class="report-line is-accent">${escapeHtml(mv.vote_report)}</div>` : ''}
             </div>`
           : ''
       }
@@ -424,7 +419,9 @@ export function renderMafiaScreen(root: HTMLElement, snap: Snapshot, mv: MafiaVi
       <nav class="mobile-tabs" aria-label="Mafia sections">
         <button type="button" class="mobile-tab ${ctx.mobileTab === 'game' ? 'is-active' : ''}" data-mobile-tab="game">Board</button>
         <button type="button" class="mobile-tab ${ctx.mobileTab === 'players' ? 'is-active' : ''}" data-mobile-tab="players">Role &amp; Notes</button>
-        <button type="button" class="mobile-tab ${ctx.mobileTab === 'chat' ? 'is-active' : ''}" data-mobile-tab="chat">Chat &amp; Log</button>
+        <button type="button" class="mobile-tab ${ctx.mobileTab === 'chat' ? 'is-active' : ''}" data-mobile-tab="chat">
+          Chat &amp; Log${ctx.unreadChat > 0 ? `<span class="mobile-tab-badge">${ctx.unreadChat > 99 ? '99+' : ctx.unreadChat}</span>` : ''}
+        </button>
       </nav>
     </div>
   `;

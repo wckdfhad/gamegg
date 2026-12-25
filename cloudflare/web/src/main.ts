@@ -68,6 +68,9 @@ interface AppState {
   you: number;
   mobileTab: MobileTab;
   drawerOpen: boolean;
+  unreadChat: number;
+  lastChatCount: number;
+  lastChatScope: string;
   mafiaSideTab: MafiaUiContext['sideTab'];
   drawTool: DrawToolState;
   drawLastSeq: number;
@@ -89,6 +92,9 @@ const state: AppState = {
   you: 0,
   mobileTab: 'game',
   drawerOpen: false,
+  unreadChat: 0,
+  lastChatCount: 0,
+  lastChatScope: '',
   mafiaSideTab: 'public',
   drawTool: { color: 0, size: 1, eraser: false, bucket: false, customHex: null },
   drawLastSeq: -1,
@@ -215,6 +221,33 @@ const net = new GameNet({
       if (prevMode !== msg.snap.in_game) {
         state.mobileTab = 'game';
         state.drawerOpen = false;
+      }
+
+      const scope = msg.snap.in_game ?? 'lobby';
+      const chatCount =
+        scope === 'mafia' && msg.snap.mafia
+          ? msg.snap.mafia.chat.length +
+            msg.snap.mafia.mafia_chat.length +
+            msg.snap.mafia.dead_chat.length +
+            msg.snap.mafia.seance_chat.length
+          : scope === 'draw' && msg.snap.draw
+          ? msg.snap.draw.chat.length
+          : scope === 'lobby'
+          ? msg.snap.chat.filter((m) => m.channel === 'party').length
+          : 0;
+
+      if (scope !== state.lastChatScope || (scope !== 'lobby' && scope !== 'mafia')) {
+        state.lastChatScope = scope;
+        state.lastChatCount = chatCount;
+        state.unreadChat = 0;
+      } else if (state.mobileTab === 'chat') {
+        state.unreadChat = 0;
+        state.lastChatCount = chatCount;
+      } else if (chatCount > state.lastChatCount) {
+        state.unreadChat += chatCount - state.lastChatCount;
+        state.lastChatCount = chatCount;
+      } else {
+        state.lastChatCount = chatCount;
       }
 
       if (msg.snap.notice) {
@@ -512,11 +545,13 @@ function render(): void {
     renderMafiaScreen(appRoot, snap, snap.mafia, {
       mobileTab: state.mobileTab,
       drawerOpen: state.drawerOpen,
+      unreadChat: state.unreadChat,
       sideTab: state.mafiaSideTab,
       remainingMs: timer.getRemainingMs(),
       timerFraction: timer.getFraction(),
       onMobileTab: (tab) => {
         state.mobileTab = tab;
+        if (tab === 'chat') state.unreadChat = 0;
         render();
       },
       onSideTab: (tab) => {
@@ -618,8 +653,10 @@ function render(): void {
     renderLobbyScreen(appRoot, snap, {
       mobileTab: state.mobileTab,
       drawerOpen: state.drawerOpen,
+      unreadChat: state.unreadChat,
       onMobileTab: (tab) => {
         state.mobileTab = tab;
+        if (tab === 'chat') state.unreadChat = 0;
         render();
       },
       onToggleDrawer: () => {

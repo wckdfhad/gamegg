@@ -1,5 +1,5 @@
 // Pure, clock-injected Room state machine (no std::net, std::thread, or std::time::Instant).
-use crate::bots::{tick_bots, BotPlan};
+use crate::bots::BotPlan;
 use crate::content::*;
 use crate::draw::*;
 use crate::mafia::*;
@@ -360,7 +360,6 @@ impl Room {
         }
         let label = Self::mode_label(&self.mode);
         self.sys_chat(format!("Game started: {}!", label), "party");
-        tick_bots(self, now);
         self.dirty = true;
         Ok(())
     }
@@ -418,62 +417,7 @@ impl Room {
                 self.dirty = true;
                 Ok(())
             }
-            C2S::AddBot => {
-                if !is_host {
-                    return Err("Only the host can add bots.".into());
-                }
-                if !lobby {
-                    return Err("Bots can only be added in the lobby.".into());
-                }
-                if self.players.len() >= MAX_PLAYERS {
-                    return Err(format!("The room is full ({} players max).", MAX_PLAYERS));
-                }
-                let taken: Vec<String> = self.players.iter().map(|p| p.name.clone()).collect();
-                let name = random_bot_name(&taken, &mut self.rng);
-                if self.players.iter().any(|p| p.name.eq_ignore_ascii_case(&name)) {
-                    return Err("Every bot name is in use — remove one first.".into());
-                }
-                let id = self.next_id;
-                self.next_id += 1;
-                let avatar = Avatar {
-                    color: self.rng.below(AVATAR_COLORS.len()) as u8,
-                    body: self.rng.below(AVATAR_BODIES.len()) as u8,
-                    hat: self.rng.below(AVATAR_HATS.len()) as u8,
-                };
-                self.players.push(Player {
-                    id,
-                    name: name.clone(),
-                    avatar,
-                    ready: true,
-                    is_bot: true,
-                    token: String::new(),
-                    conn_id: None,
-                    connected: true,
-                    inactive: false,
-                    disconnect_at: None,
-                });
-                self.sys_chat(format!("Bot {} joined the party.", name), "party");
-                self.dirty = true;
-                Ok(())
-            }
-            C2S::RemoveBot { id } => {
-                if !is_host {
-                    return Err("Only the host can remove bots.".into());
-                }
-                if !lobby {
-                    return Err("Bots can only be removed in the lobby.".into());
-                }
-                let Some(p) = self.player(id).cloned() else {
-                    return Err("That player is not in the room.".into());
-                };
-                if !p.is_bot {
-                    return Err("Use Kick to remove a human player.".into());
-                }
-                self.players.retain(|q| q.id != id);
-                self.sys_chat(format!("Bot {} was removed.", p.name), "party");
-                self.dirty = true;
-                Ok(())
-            }
+            C2S::AddBot | C2S::RemoveBot { .. } => Err("Bots are disabled.".into()),
             C2S::Start { override_ready } => {
                 if !is_host {
                     return Err("Only the host can start the game.".into());
@@ -549,7 +493,6 @@ impl Room {
                 self.last_tick_ms = now;
                 self.bot_plan.clear();
                 self.bot_phase_key.clear();
-                tick_bots(self, now);
                 self.dirty = true;
                 Ok(())
             }
@@ -615,7 +558,6 @@ impl Room {
                 };
                 res?;
                 self.sync_draw_timers();
-                tick_bots(self, now);
                 self.dirty = true;
                 Ok(())
             }
@@ -699,7 +641,6 @@ impl Room {
                 }
                 if advance {
                     self.phone_advance_step();
-                    tick_bots(self, now);
                 } else {
                     self.dirty = true;
                 }
@@ -724,7 +665,6 @@ impl Room {
                 }
                 if advance {
                     self.phone_advance_step();
-                    tick_bots(self, now);
                 } else {
                     self.dirty = true;
                 }
@@ -1044,21 +984,6 @@ impl Room {
         if self.game_finished() || self.paused.is_some() {
             return;
         }
-
-        let prev_seq = self.sync_seq;
-        tick_bots(self, now);
-        self.sync_draw_timers();
-        self.sync_phone_timers();
-        if self.sync_seq != prev_seq {
-            self.dirty = true;
-            if !self.game_finished() && self.paused.is_none() {
-                tick_bots(self, now);
-            }
-            return;
-        }
-        if self.game_finished() || self.paused.is_some() {
-            return;
-        }
         if !self.has_active_timer() {
             return;
         }
@@ -1071,11 +996,6 @@ impl Room {
             Some("draw") => self.advance_draw(),
             Some("phone") => self.advance_phone(),
             _ => {}
-        }
-        if !self.game_finished() && self.paused.is_none() {
-            tick_bots(self, now);
-            self.sync_draw_timers();
-            self.sync_phone_timers();
         }
     }
 

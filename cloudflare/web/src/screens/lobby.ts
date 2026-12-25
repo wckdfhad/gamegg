@@ -22,6 +22,7 @@ export type MobileTab = 'game' | 'players' | 'chat';
 export interface LobbyUiContext {
   mobileTab: MobileTab;
   drawerOpen: boolean;
+  unreadChat: number;
   onMobileTab: (tab: MobileTab) => void;
   onToggleDrawer: () => void;
   onShareLink: () => void;
@@ -113,23 +114,13 @@ export function renderLobbyScreen(root: HTMLElement, snap: Snapshot, ctx: LobbyU
                 </div>
                 ${
                   isHost && !isYou && p.id !== snap.host
-                    ? `<button type="button" class="btn btn-pill btn-icon-sm" data-action="${p.is_bot ? 'remove-bot' : 'kick'}" data-player-id="${p.id}" title="${p.is_bot ? 'Remove bot' : 'Kick player'}">✕</button>`
+                    ? `<button type="button" class="btn btn-pill btn-icon-sm" data-action="kick" data-player-id="${p.id}" title="Kick player">✕</button>`
                     : ''
                 }
               </div>
             `;
           })
           .join('')}
-      </div>
-      <div class="panel-foot">
-        ${
-          isHost
-            ? `<button type="button" class="btn btn-ghost btn-full" data-action="add-bot" ${snap.players.length >= MAX_PLAYERS ? 'disabled' : ''}>
-                ${snap.players.length >= MAX_PLAYERS ? 'Room is full (20/20)' : '+ Add a bot player'}
-              </button>`
-            : `<div class="foot-hint">The host can add bot players.</div>`
-        }
-        <div class="foot-hint">Bots ready up automatically for solo testing.</div>
       </div>
     </section>
   `;
@@ -326,7 +317,9 @@ export function renderLobbyScreen(root: HTMLElement, snap: Snapshot, ctx: LobbyU
     <nav class="mobile-tabs" aria-label="Lobby sections">
       <button type="button" class="mobile-tab ${ctx.mobileTab === 'game' ? 'is-active' : ''}" data-mobile-tab="game">Game</button>
       <button type="button" class="mobile-tab ${ctx.mobileTab === 'players' ? 'is-active' : ''}" data-mobile-tab="players">Players (${snap.players.length})</button>
-      <button type="button" class="mobile-tab ${ctx.mobileTab === 'chat' ? 'is-active' : ''}" data-mobile-tab="chat">Chat</button>
+      <button type="button" class="mobile-tab ${ctx.mobileTab === 'chat' ? 'is-active' : ''}" data-mobile-tab="chat">
+        Chat${ctx.unreadChat > 0 ? `<span class="mobile-tab-badge">${ctx.unreadChat > 99 ? '99+' : ctx.unreadChat}</span>` : ''}
+      </button>
     </nav>
   `;
 
@@ -358,13 +351,6 @@ export function renderLobbyScreen(root: HTMLElement, snap: Snapshot, ctx: LobbyU
     });
   });
 
-  root.querySelector('[data-action="add-bot"]')?.addEventListener('click', () => ctx.send({ t: 'add_bot' }));
-  root.querySelectorAll<HTMLElement>('[data-action="remove-bot"]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const id = Number(btn.dataset.playerId);
-      ctx.send({ t: 'remove_bot', id });
-    });
-  });
   root.querySelectorAll<HTMLElement>('[data-action="kick"]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = Number(btn.dataset.playerId);

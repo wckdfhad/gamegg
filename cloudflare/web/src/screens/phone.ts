@@ -91,7 +91,7 @@ export function renderPhoneScreen(
     remainingMs: ctx.remainingMs,
     timerFraction: ctx.timerFraction,
     paused,
-    canPause: inSteps,
+    canPause: isHost && inSteps,
     showDrawerToggle: true,
     drawerOpen: ctx.drawerOpen,
   });

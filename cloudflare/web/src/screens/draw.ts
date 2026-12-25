@@ -58,7 +58,7 @@ export function renderDrawScreen(
     remainingMs: ctx.remainingMs,
     timerFraction: ctx.timerFraction,
     paused,
-    canPause: dv.phase !== 'ended',
+    canPause: isHost && dv.phase !== 'ended',
     showDrawerToggle: true,
     drawerOpen: ctx.drawerOpen,
   });
@@ -124,6 +124,15 @@ export function renderDrawScreen(
 
   // Center column: Status + Canvas + Toolbar + Guesses/Chat
   const canChat = !paused && dv.phase !== 'ended';
+  const bannerWord =
+    dv.phase === 'drawing'
+      ? dv.you_are_drawer
+        ? (dv.word ?? '').toUpperCase()
+        : dv.word_hint
+        ? `${dv.word_hint} (${dv.word_len})`
+        : ''
+      : '';
+
   const centerHtml = `
     <section class="panel col-center draw-center ${ctx.mobileTab === 'game' ? 'is-mobile-active' : ''}">
       <div class="phase-banner is-compact">
@@ -138,13 +147,14 @@ export function renderDrawScreen(
                 : `${escapeHtml(drawerName)} is picking one of three words…`
               : dv.phase === 'drawing'
               ? dv.you_are_drawer
-                ? `You are drawing "${escapeHtml((dv.word ?? '').toUpperCase())}" — ${dv.guessed.length}/${Math.max(1, snap.players.length - 1)} guessed`
-                : `${escapeHtml(drawerName)} is drawing — ${dv.guessed.length}/${Math.max(1, snap.players.length - 1)} guessed${dv.you_guessed ? ' (you got it ✓)' : dv.word_hint ? ` · Word: ${escapeHtml(dv.word_hint)} (${dv.word_len})` : ''}`
+                ? `You are drawing — ${dv.guessed.length}/${Math.max(1, snap.players.length - 1)} guessed`
+                : `${escapeHtml(drawerName)} is drawing — ${dv.guessed.length}/${Math.max(1, snap.players.length - 1)} guessed${dv.you_guessed ? ' (you got it ✓)' : ''}`
               : dv.phase === 'round_end'
               ? `The word was "${escapeHtml((dv.last_word ?? dv.word ?? '').toUpperCase())}" · Next turn starts soon.`
               : 'Game over — host can press Play Again.'
           }
         </div>
+        ${bannerWord ? `<div class="phase-banner-word">${escapeHtml(bannerWord)}</div>` : ''}
       </div>
 
       <div class="canvas-stage">
