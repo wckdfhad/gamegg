@@ -62,10 +62,6 @@ pub fn random_token(rng: &mut Rng) -> String {
     s
 }
 
-pub const BOT_NAMES: [&str; 24] = [
-    "Nova", "Pip", "Milo", "Sage", "Juno", "Rex", "Luna", "Finn", "Cleo", "Dax", "Ivy", "Moss", "Poppy", "Ziggy", "Echo", "Fern", "Bolt", "Wren", "Toby", "Hazel", "Ollie", "Suki", "Bean", "Rory",
-];
-
 pub const DRAW_WORDS: [&str; 252] = [
     "apple", "banana", "guitar", "rocket", "castle", "dragon", "pizza", "snowman", "umbrella", "elephant", "bicycle", "lighthouse", "sandwich", "volcano", "octopus", "cactus",
     "balloon", "penguin", "treasure", "rainbow", "pancake", "dinosaur", "spaceship", "cupcake", "waterfall", "sunflower", "keyboard", "hamburger", "telescope", "pineapple", "firetruck", "jellyfish",
@@ -150,64 +146,6 @@ pub const BOT_DRAW_DESCRIPTIONS: [&str; 16] = [
     "Ten out of ten, would frame it.",
     "Two friends, one terrible plan.",
 ];
-
-pub const BOT_ACCUSATIONS: [&str; 18] = [
-    "{x} is way too quiet. Suspicious.",
-    "I don't trust {x} one bit.",
-    "{x}, what were you doing last night?",
-    "Honestly? {x} feels off to me.",
-    "I'm just a Villager, but I'm watching {x}.",
-    "If I had to vote right now, it'd be {x}.",
-    "{x} is definitely hiding something.",
-    "Can {x} tell us exactly where they were last night?",
-    "Everyone stay calm. But also... {x}.",
-    "I have a good feeling about {x}. Everyone else, not so much.",
-    "{x} is being suspiciously helpful.",
-    "My gut says {x}. My gut is never wrong. Usually.",
-    "Let's not rush. But {x} is on my list.",
-    "I saw {x} smiling. Smiling is not a defense.",
-    "{x} voted weird last round.",
-    "Something about {x} doesn't add up.",
-    "I'm a Detective and {x} is Not Mafia. Wait, wrong game.",
-    "Quiet people are either smart or guilty. {x} is both.",
-];
-
-pub const BOT_DEFENSE: [&str; 10] = [
-    "I'm Town, I swear!",
-    "Me? I was asleep. Obviously.",
-    "That's a terrible accusation and you know it.",
-    "Vote for me and you'll regret it, I'm just a Villager.",
-    "I'm on your side, people!",
-    "Whoa, calm down. I'm innocent.",
-    "I have no idea what's going on either, honestly.",
-    "Fine, suspect me, but hear everyone else out too.",
-    "I've said nothing wrong. This is a witch hunt.",
-    "If I'm Mafia, then I'm the worst Mafia ever.",
-];
-
-pub const BOT_CHATTER: [&str; 10] = [
-    "Okay, who's actually the Detective? I'm not.",
-    "Let's be smart about this vote.",
-    "Coffee break? No? Okay, staying focused.",
-    "I have a bad feeling about tonight.",
-    "Don't vote yet, let's talk it through.",
-    "This is tense. I love it.",
-    "Somebody claim something useful!",
-    "I was really hoping to survive this one.",
-    "That was a rough night.",
-    "Let's hear some theories, people.",
-];
-
-pub fn random_bot_name(taken: &[String], rng: &mut Rng) -> String {
-    let start = rng.below(BOT_NAMES.len());
-    for i in 0..BOT_NAMES.len() {
-        let n = BOT_NAMES[(start + i) % BOT_NAMES.len()];
-        if !taken.iter().any(|t| t == n) {
-            return n.to_string();
-        }
-    }
-    format!("Bot {}", rng.below(900) + 100)
-}
 
 pub fn normalize_guess(s: &str) -> String {
     s.to_lowercase()

@@ -389,9 +389,16 @@ function requestLeave(): void {
   renderModals();
 }
 
+function resetChatUnread(): void {
+  state.unreadChat = 0;
+  state.lastChatCount = 0;
+  state.lastChatScope = '';
+}
+
 function leaveRoom(): void {
   manualLeave = true;
   clearReconnectTimer();
+  resetChatUnread();
   state.modalOpen = null;
   renderModals();
   net.send({ t: 'leave' });
@@ -413,6 +420,7 @@ function shareLink(): void {
 function connectCreate(): void {
   manualLeave = false;
   clearReconnectTimer();
+  resetChatUnread();
   const name = state.name.trim() || 'Player';
   saveProfile(name, state.avatar);
   state.notice = null;
@@ -429,6 +437,7 @@ function connectCreate(): void {
 function connectJoin(rawCode: string): void {
   manualLeave = false;
   clearReconnectTimer();
+  resetChatUnread();
   const code = rawCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!code) {
     showToast('Enter a room code to join.', 'warn');

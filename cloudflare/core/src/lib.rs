@@ -1,4 +1,3 @@
-pub mod bots;
 pub mod content;
 pub mod draw;
 pub mod mafia;

@@ -51,7 +51,6 @@ pub struct MafiaGame {
     pub phase_seq: u32,
     pub finished: bool,
     pub cfg: RoomConfig,
-    pub mafia_bot_target: Option<u32>,
 }
 
 fn nm(names: &HashMap<u32, String>, id: u32) -> String {
@@ -126,7 +125,6 @@ impl MafiaGame {
             phase_seq: 0,
             finished: false,
             cfg: cfg.clone(),
-            mafia_bot_target: None,
         };
         for (eid, t) in exec_notes {
             let line = format!("Your secret target is {}. Get them eliminated by a Day vote to win. If they die any other way, you become a Survivor.", nm(names, t));
@@ -172,7 +170,6 @@ impl MafiaGame {
         self.last_tallies.clear();
         self.vote_report = None;
         self.morning_report.clear();
-        self.mafia_bot_target = None;
         for p in self.players.iter_mut() {
             p.night_target = None;
             p.mafia_vote = None;
@@ -599,7 +596,6 @@ impl MafiaGame {
             p.mafia_vote = None;
             p.ignite = false;
         }
-        self.mafia_bot_target = None;
     }
 
     /// Push the public morning report into the log and public chat.

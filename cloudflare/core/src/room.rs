@@ -1,5 +1,4 @@
 // Pure, clock-injected Room state machine (no std::net, std::thread, or std::time::Instant).
-use crate::bots::BotPlan;
 use crate::content::*;
 use crate::draw::*;
 use crate::mafia::*;
@@ -97,8 +96,6 @@ pub struct Room {
     pub speed: f64,
     pub rng: Rng,
     pub dirty: bool,
-    pub bot_plan: HashMap<u32, BotPlan>,
-    pub bot_phase_key: String,
     pub sync_seq: u32,
     pub last_tick_ms: i64,
 }
@@ -121,8 +118,6 @@ impl Room {
             speed,
             rng,
             dirty: true,
-            bot_plan: HashMap::new(),
-            bot_phase_key: String::new(),
             sync_seq: 0,
             last_tick_ms: now_ms,
         }
@@ -329,8 +324,6 @@ impl Room {
         let names = self.names_map();
         self.paused = None;
         self.auto_paused = false;
-        self.bot_plan.clear();
-        self.bot_phase_key.clear();
         self.sync_seq = u32::MAX;
         self.last_tick_ms = now;
         match self.mode.as_str() {
@@ -462,8 +455,6 @@ impl Room {
                 self.auto_paused = false;
                 self.remaining_ms = 0;
                 self.phase_ms = 1;
-                self.bot_plan.clear();
-                self.bot_phase_key.clear();
                 self.players.retain(|p| p.is_bot || p.connected);
                 for p in self.players.iter_mut() {
                     p.ready = p.is_bot;
@@ -491,8 +482,6 @@ impl Room {
                 self.phase_ms = ms;
                 self.remaining_ms = ms;
                 self.last_tick_ms = now;
-                self.bot_plan.clear();
-                self.bot_phase_key.clear();
                 self.dirty = true;
                 Ok(())
             }
@@ -931,8 +920,6 @@ impl Room {
         if let Some(Game::Mafia(g)) = &self.game {
             self.sync_seq = g.phase_seq;
         }
-        self.bot_plan.clear();
-        self.bot_phase_key.clear();
         if next == 2 || next == 3 {
             if let Some(Game::Mafia(g)) = self.game.as_mut() {
                 g.chat.push(ChatMsg::system(
@@ -1000,77 +987,11 @@ impl Room {
     }
 
     pub fn next_alarm_ms(&self) -> Option<i64> {
-        let mut best: Option<i64> = None;
-        let mut consider = |t: i64| {
-            best = Some(match best {
-                Some(cur) => cur.min(t),
-                None => t,
-            });
-        };
-
         if self.has_active_timer() {
-            consider(self.last_tick_ms + self.remaining_ms.max(0));
-            match &self.game {
-                Some(Game::Mafia(g)) => {
-                    for p in &self.players {
-                        if !p.is_bot {
-                            continue;
-                        }
-                        if !g.player(p.id).map(|mp| mp.alive).unwrap_or(false) {
-                            continue;
-                        }
-                        if let Some(pl) = self.bot_plan.get(&p.id) {
-                            match g.phase {
-                                Phase::Night | Phase::Voting if !pl.done => consider(pl.next_at),
-                                Phase::Discussion if pl.stage < 3 => consider(pl.next_at),
-                                _ => {}
-                            }
-                        }
-                    }
-                }
-                Some(Game::Draw(g)) => {
-                    for p in &self.players {
-                        if !p.is_bot {
-                            continue;
-                        }
-                        let Some(pl) = self.bot_plan.get(&p.id) else { continue };
-                        match g.phase {
-                            DrawPhase::Choosing if p.id == g.drawer && !pl.done && pl.next_at > 0 => {
-                                consider(pl.next_at);
-                            }
-                            DrawPhase::Drawing => {
-                                if p.id == g.drawer && !pl.strokes.is_empty() && pl.next_stroke_at > 0 {
-                                    consider(pl.next_stroke_at);
-                                } else if p.id != g.drawer && !g.guessed.contains(&p.id) {
-                                    if !pl.wrong_done && pl.wrong_at > 0 && pl.wrong_at < i64::MAX {
-                                        consider(pl.wrong_at);
-                                    }
-                                    if pl.guess_at > 0 && pl.guess_at < i64::MAX {
-                                        consider(pl.guess_at);
-                                    }
-                                }
-                            }
-                            _ => {}
-                        }
-                    }
-                }
-                Some(Game::Phone(g)) if g.phase == PhonePhase::Step => {
-                    for p in &self.players {
-                        if !p.is_bot || g.submitted.contains(&p.id) {
-                            continue;
-                        }
-                        if let Some(pl) = self.bot_plan.get(&p.id) {
-                            if pl.next_at > 0 {
-                                consider(pl.next_at);
-                            }
-                        }
-                    }
-                }
-                _ => {}
-            }
+            Some(self.last_tick_ms + self.remaining_ms.max(0))
+        } else {
+            None
         }
-
-        best
     }
 
     // ------------------------------------------------------------- snapshot

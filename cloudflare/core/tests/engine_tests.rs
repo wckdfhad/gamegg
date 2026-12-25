@@ -361,7 +361,7 @@ fn test_pause_resume_leave_and_shape_strokes() {
     };
     assert_eq!(paused_snap.phase_ends_at_ms, None);
     let frozen_rem = paused_snap.draw.unwrap().remaining_ms;
-    assert!(frozen_rem <= 75_000 && frozen_rem >= 74_000);
+    assert!((74_000..=75_000).contains(&frozen_rem));
 
     // Tick 20 seconds while paused -> remaining_ms must not change
     now += 20_000;
@@ -440,7 +440,7 @@ fn test_pause_resume_leave_and_shape_strokes() {
 
 #[test]
 fn test_redo_stroke_and_no_disconnect_timeout() {
-    let mut now = 1_700_000_000_000i64;
+    let now = 1_700_000_000_000i64;
     let mut eng = RoomEngine::new("REDO", now as f64);
     eng.handle_c2s(1, &hello_create("Alice"), now as f64);
     eng.handle_c2s(2, &hello_join("Bob", "REDO"), now as f64);

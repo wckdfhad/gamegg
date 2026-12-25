@@ -502,8 +502,6 @@ export type C2S =
   | { t: 'set_mode'; mode: string }
   | { t: 'start'; override_ready: boolean }
   | { t: 'config'; cfg: RoomConfig }
-  | { t: 'add_bot' }
-  | { t: 'remove_bot'; id: number }
   | { t: 'kick'; id: number }
   | { t: 'skip_discussion' }
   | { t: 'night_action'; target: number | null; value: string | null }
