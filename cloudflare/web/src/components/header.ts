@@ -1,5 +1,6 @@
 import { avatarSvg, logoSvg } from '../avatar';
 import type { PlayerView } from '../protocol';
+import { isMuted } from '../sound';
 import { escapeHtml, fmtTime } from '../utils';
 
 export interface TopBarOptions {
@@ -41,6 +42,10 @@ export function renderTopBarHtml(opts: TopBarOptions): string {
               </div>`
             : ''
         }
+
+        <button class="btn btn-pill topbar-mute" data-action="toggle-mute" title="${isMuted() ? 'Unmute sounds' : 'Mute sounds'}" aria-label="${isMuted() ? 'Unmute sounds' : 'Mute sounds'}">
+          ${isMuted() ? '🔇' : '🔊'}
+        </button>
 
         <button class="btn btn-pill topbar-share" data-action="share-link" title="Share or copy invite link">
           <span class="hide-mobile">Share link</span>

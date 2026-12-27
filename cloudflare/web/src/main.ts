@@ -19,6 +19,7 @@ import { renderLobbyScreen, type MobileTab } from './screens/lobby';
 import { renderMafiaScreen, type MafiaUiContext } from './screens/mafia';
 import { renderPhoneScreen } from './screens/phone';
 import { renderWelcomeScreen } from './screens/welcome';
+import { playSound, syncSounds, toggleMute } from './sound';
 import { PhaseTimer } from './timer';
 import { fmtTime, shareOrCopyInvite } from './utils';
 
@@ -163,9 +164,11 @@ const net = new GameNet({
         window.history.replaceState(null, '', desiredPath);
       }
     } else if (msg.t === 'snapshot') {
+      const prevSnap = state.snap;
       const prevMode = state.snap?.in_game;
       state.snap = msg.snap;
       state.you = msg.snap.you;
+      syncSounds(prevSnap, msg.snap, msg.snap.you);
 
       // Sync timer
       if (msg.snap.mafia) {
@@ -707,14 +710,55 @@ function render(): void {
   }
 }
 
+let lastTickSec = -1;
+let lastTickKey = '';
+
+appRoot.addEventListener('click', (ev) => {
+  const target = (ev.target as HTMLElement | null)?.closest<HTMLElement>('button, [data-action]');
+  if (!target) return;
+  if (target.dataset.action === 'toggle-mute') {
+    const nowMuted = toggleMute();
+    target.textContent = nowMuted ? '🔇' : '🔊';
+    target.title = nowMuted ? 'Unmute sounds' : 'Mute sounds';
+    target.setAttribute('aria-label', target.title);
+    if (!nowMuted) playSound('click', 0.4);
+    return;
+  }
+  if (target.tagName === 'BUTTON' && !(target as HTMLButtonElement).disabled) {
+    playSound('click', 0.35);
+  }
+});
+
 // Smooth 100ms timer tick for topbar clock & progress bar
 window.setInterval(() => {
-  if (!state.snap || !state.snap.in_game) return;
+  if (!state.snap || !state.snap.in_game) {
+    lastTickSec = -1;
+    lastTickKey = '';
+    return;
+  }
+  const remMs = timer.getRemainingMs();
+  const paused = Boolean(state.snap.mafia?.paused ?? state.snap.draw?.paused ?? state.snap.phone?.paused);
+  const key = `${state.snap.in_game}:${state.snap.mafia?.phase_seq ?? state.snap.draw?.phase_seq ?? state.snap.phone?.phase_seq ?? 0}`;
+  if (key !== lastTickKey) {
+    lastTickKey = key;
+    lastTickSec = -1;
+  }
+  if (!paused && remMs > 0 && remMs <= 10000) {
+    const sec = Math.ceil(remMs / 1000);
+    if (sec !== lastTickSec) {
+      lastTickSec = sec;
+      playSound('tick', 0.45);
+    }
+  } else if (!paused && remMs <= 0 && lastTickSec === 1) {
+    lastTickSec = 0;
+    playSound('time_up', 0.65);
+  }
+
   const textEl = document.getElementById('topbar-timer-text');
   const barEl = document.getElementById('topbar-timer-bar');
   const pillEl = document.getElementById('topbar-timer');
   if (textEl) {
-    textEl.textContent = fmtTime(timer.getRemainingMs());
+    textEl.textContent = fmtTime(remMs);
   }
   if (barEl) {
     const frac = timer.getFraction();
