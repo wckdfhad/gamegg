@@ -19,6 +19,11 @@ export type SoundName =
   | 'win'
   | 'your_turn';
 
+const ALL_SOUNDS: SoundName[] = [
+  'chat', 'click', 'close', 'correct', 'day', 'eliminate', 'game_start',
+  'join', 'leave', 'night', 'reveal', 'step', 'tick', 'time_up', 'vote', 'win', 'your_turn',
+];
+
 const MUTE_KEY = 'gamegg_muted_v1';
 let muted = (() => {
   try {
@@ -28,7 +33,62 @@ let muted = (() => {
   }
 })();
 
-const cache = new Map<SoundName, HTMLAudioElement>();
+let audioCtx: AudioContext | null = null;
+const buffers = new Map<SoundName, AudioBuffer>();
+const inflight = new Map<SoundName, Promise<AudioBuffer | null>>();
+let preloaded = false;
+
+function getCtx(): AudioContext | null {
+  if (audioCtx) return audioCtx;
+  const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctor) return null;
+  audioCtx = new Ctor();
+  return audioCtx;
+}
+
+async function loadSound(name: SoundName): Promise<AudioBuffer | null> {
+  const existing = buffers.get(name);
+  if (existing) return existing;
+  const pending = inflight.get(name);
+  if (pending) return pending;
+
+  const ctx = getCtx();
+  if (!ctx) return null;
+
+  const p = fetch(`/sounds/${name}.wav`)
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+    .then((arr) => ctx.decodeAudioData(arr))
+    .then((decoded) => {
+      buffers.set(name, decoded);
+      return decoded;
+    })
+    .catch(() => null)
+    .finally(() => inflight.delete(name));
+
+  inflight.set(name, p);
+  return p;
+}
+
+function preloadAll(): void {
+  if (preloaded) return;
+  preloaded = true;
+  for (const name of ALL_SOUNDS) {
+    void loadSound(name);
+  }
+}
+
+function unlockAudio(): void {
+  const ctx = getCtx();
+  if (ctx && ctx.state === 'suspended') {
+    void ctx.resume().catch(() => {});
+  }
+  preloadAll();
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', unlockAudio, { passive: true, capture: true });
+  window.addEventListener('keydown', unlockAudio, { passive: true, capture: true });
+}
 
 export function isMuted(): boolean {
   return muted;
@@ -44,22 +104,30 @@ export function toggleMute(): boolean {
   return muted;
 }
 
+function triggerBuffer(ctx: AudioContext, buf: AudioBuffer, volume: number): void {
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const gain = ctx.createGain();
+  gain.gain.value = Math.max(0, Math.min(1, volume));
+  src.connect(gain);
+  gain.connect(ctx.destination);
+  src.start(0);
+}
+
 export function playSound(name: SoundName, volume = 0.7): void {
   if (muted) return;
-  try {
-    let base = cache.get(name);
-    if (!base) {
-      base = new Audio(`/sounds/${name}.wav`);
-      base.preload = 'auto';
-      cache.set(name, base);
-    }
-    const inst = base.cloneNode() as HTMLAudioElement;
-    inst.volume = Math.max(0, Math.min(1, volume));
-    void inst.play().catch(() => {
-      // ignore autoplay block before user gesture
+  const ctx = getCtx();
+  if (!ctx) return;
+  if (ctx.state === 'suspended') {
+    void ctx.resume().catch(() => {});
+  }
+  const buf = buffers.get(name);
+  if (buf) {
+    triggerBuffer(ctx, buf, volume);
+  } else {
+    void loadSound(name).then((loaded) => {
+      if (loaded && !muted) triggerBuffer(ctx, loaded, volume);
     });
-  } catch {
-    // ignore
   }
 }
 
