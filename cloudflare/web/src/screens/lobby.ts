@@ -73,7 +73,7 @@ export function renderLobbyScreen(root: HTMLElement, snap: Snapshot, ctx: LobbyU
   const isHost = snap.host === snap.you;
   const me = playerOf(snap.players, snap.you);
   const cfg = snap.cfg;
-  const effN = snap.players.filter((p) => p.is_bot || p.connected).length;
+  const effN = snap.players.length;
   const setup = computeMafiaSetup(cfg, effN);
 
   const subtitle = `Party lobby · ${snap.players.length} player${snap.players.length === 1 ? '' : 's'} · host is ${playerName(snap.players, snap.host)}`;
@@ -100,7 +100,7 @@ export function renderLobbyScreen(root: HTMLElement, snap: Snapshot, ctx: LobbyU
           .map((p) => {
             const isYou = p.id === snap.you;
             return `
-              <div class="player-row ${isYou ? 'is-you' : ''} ${!p.connected && !p.is_bot ? 'is-offline' : ''}">
+              <div class="player-row ${isYou ? 'is-you' : ''}">
                 <div class="player-av">${avatarSvg(p.avatar, 36)}</div>
                 <div class="player-info">
                   <div class="player-name">${escapeHtml(p.name)}</div>
@@ -109,7 +109,6 @@ export function renderLobbyScreen(root: HTMLElement, snap: Snapshot, ctx: LobbyU
                     ${isYou ? '<span class="badge badge-accent">You</span>' : ''}
                     ${p.is_bot ? '<span class="badge badge-cyan">Bot</span>' : ''}
                     ${p.ready ? '<span class="badge badge-good">Ready</span>' : '<span class="badge badge-muted">Not ready</span>'}
-                    ${!p.connected && !p.is_bot ? '<span class="badge badge-bad">Offline</span>' : ''}
                   </div>
                 </div>
                 ${
@@ -223,7 +222,7 @@ export function renderLobbyScreen(root: HTMLElement, snap: Snapshot, ctx: LobbyU
   }
 
   // Gate checks for Start
-  const notReady = snap.players.filter((p) => !p.is_bot && p.connected && !p.ready).map((p) => p.name);
+  const notReady = snap.players.filter((p) => !p.is_bot && !p.ready).map((p) => p.name);
   const gateErrors: string[] = [];
   if (snap.mode === 'mafia') {
     gateErrors.push(...setup.errors);

@@ -140,10 +140,10 @@ impl Room {
         ((base as f64) * self.speed).round().max(12.0) as i64
     }
     pub fn online_ids(&self) -> HashSet<u32> {
-        self.players.iter().filter(|p| p.connected && !p.inactive).map(|p| p.id).collect()
+        self.players.iter().map(|p| p.id).collect()
     }
     pub fn offline_ids(&self) -> HashSet<u32> {
-        self.players.iter().filter(|p| !p.connected || p.inactive).map(|p| p.id).collect()
+        HashSet::new()
     }
     pub fn in_lobby(&self) -> bool {
         self.game.is_none()
@@ -204,11 +204,10 @@ impl Room {
 
     // ------------------------------------------------------------- host
     pub fn migrate_host(&mut self) {
-        let cur_ok = self.player(self.host).map(|p| p.connected && !p.inactive && !p.is_bot).unwrap_or(false);
-        if cur_ok {
+        if self.player(self.host).is_some() {
             return;
         }
-        let next = self.players.iter().find(|p| p.id != self.host && !p.is_bot && p.connected && !p.inactive).map(|p| p.id);
+        let next = self.players.iter().find(|p| p.id != self.host && !p.is_bot).map(|p| p.id);
         if let Some(h) = next {
             self.host = h;
             if let Some(n) = self.player(h).map(|p| p.name.clone()) {
@@ -220,34 +219,18 @@ impl Room {
 
     // ------------------------------------------------------------- connect
     pub fn disconnect(&mut self, pid: u32, now: i64) {
-        let Some(p) = self.player(pid).cloned() else { return };
         if let Some(pm) = self.player_mut(pid) {
             pm.connected = false;
             pm.conn_id = None;
             pm.disconnect_at = Some(now);
         }
-        if !p.is_bot {
-            self.dirty = true;
-        }
-        self.migrate_host();
     }
 
-    pub fn on_reconnected(&mut self, pid: u32, now: i64) {
+    pub fn on_reconnected(&mut self, pid: u32, _now: i64) {
         if let Some(pm) = self.player_mut(pid) {
             pm.connected = true;
             pm.inactive = false;
             pm.disconnect_at = None;
-        }
-        if self.game_running() && self.auto_paused {
-            let all_back = self.players.iter().filter(|p| !p.is_bot).all(|p| p.connected);
-            if all_back {
-                self.paused = None;
-                self.auto_paused = false;
-                self.last_tick_ms = now;
-            }
-        }
-        if self.in_lobby() {
-            self.migrate_host();
         }
         self.dirty = true;
     }
@@ -280,8 +263,7 @@ impl Room {
             errs.push("A game is already running.".into());
             return errs;
         }
-        let eff: Vec<&Player> = self.players.iter().filter(|p| p.is_bot || p.connected).collect();
-        let n = eff.len();
+        let n = self.players.len();
         match self.mode.as_str() {
             "mafia" => {
                 let setup = mafia_setup(&self.cfg, n);
@@ -300,7 +282,7 @@ impl Room {
             _ => errs.push("Pick a game first: Mafia, Draw & Guess or Telephone.".into()),
         }
         if !override_ready {
-            let not_ready: Vec<String> = eff.iter().filter(|p| !p.is_bot && !p.ready).map(|p| p.name.clone()).collect();
+            let not_ready: Vec<String> = self.players.iter().filter(|p| !p.is_bot && !p.ready).map(|p| p.name.clone()).collect();
             if !not_ready.is_empty() {
                 errs.push(format!("Not everyone is ready yet: {}. Ask them to ready up, or start anyway.", not_ready.join(", ")));
             }
@@ -312,13 +294,6 @@ impl Room {
         let errs = self.start_errors(override_ready);
         if !errs.is_empty() {
             return Err(errs.join(" "));
-        }
-        let dropped: Vec<String> = self.players.iter().filter(|p| !p.is_bot && !p.connected).map(|p| p.name.clone()).collect();
-        if !dropped.is_empty() {
-            self.players.retain(|p| p.is_bot || p.connected);
-            for n in dropped {
-                self.sys_chat(format!("{} was disconnected and missed the start.", n), "party");
-            }
         }
         let ids: Vec<u32> = self.players.iter().map(|p| p.id).collect();
         let names = self.names_map();
@@ -364,7 +339,7 @@ impl Room {
             return Err("You are not in this room.".into());
         };
         let is_host = self.host == pid;
-        let active = me.connected && !me.inactive;
+        let active = true;
         let lobby = self.in_lobby();
         match msg {
             C2S::Hello { .. } | C2S::Ping | C2S::Leave | C2S::Kick { .. } => Ok(()),
@@ -713,9 +688,6 @@ impl Room {
                 if self.paused.is_some() {
                     return Err("The game is paused.".into());
                 }
-                if !(me.connected && !me.inactive) {
-                    return Err("You are disconnected or inactive.".into());
-                }
                 g.chat.push(ChatMsg::chat(pid, me.name.clone(), text, "public"));
                 trim_chat(&mut g.chat);
             }
@@ -725,9 +697,6 @@ impl Room {
                 }
                 if self.paused.is_some() {
                     return Err("The game is paused.".into());
-                }
-                if !(me.connected && !me.inactive) {
-                    return Err("You are not active in this game.".into());
                 }
                 let mut accepted = false;
                 if g.phase == DrawPhase::Drawing && g.drawer != pid && !g.guessed.contains(&pid) && !g.word.is_empty() && normalize_guess(&text) == normalize_guess(&g.word) {
@@ -768,9 +737,6 @@ impl Room {
         let Some(mp) = g.player(pid).cloned() else {
             return Err("You are not part of this game.".into());
         };
-        if !(me.connected && !me.inactive) {
-            return Err("You are disconnected or inactive.".into());
-        }
         match channel {
             "dead" => {
                 if mp.alive {
@@ -1009,10 +975,10 @@ impl Room {
                 name: p.name.clone(),
                 avatar: p.avatar,
                 ready: p.ready,
-                connected: p.connected,
+                connected: true,
                 is_host: p.id == self.host,
                 is_bot: p.is_bot,
-                inactive: p.inactive,
+                inactive: false,
             })
             .collect();
         snap.mode = self.mode.clone();
@@ -1022,7 +988,7 @@ impl Room {
         snap.paused = self.paused.clone();
         snap.ready_count = self.players.iter().filter(|p| p.ready).count() as u32;
         snap.player_count = self.players.len() as u32;
-        snap.mafia_setup = mafia_setup(&self.cfg, self.players.iter().filter(|p| p.is_bot || p.connected).count());
+        snap.mafia_setup = mafia_setup(&self.cfg, self.players.len());
         snap.server_time_ms = now.max(0) as u64;
         snap.phase_ends_at_ms = if self.has_active_timer() {
             Some(now + self.remaining_ms.max(0))
@@ -1049,10 +1015,8 @@ impl Room {
                     &offline,
                 );
                 for pv in mv.players.iter_mut() {
-                    if let Some(p) = self.player(pv.id) {
-                        pv.disconnected = !p.connected && pv.alive;
-                        pv.inactive = p.inactive;
-                    }
+                    pv.disconnected = false;
+                    pv.inactive = false;
                 }
                 snap.phase_seq = g.phase_seq;
                 snap.mafia = Some(mv);

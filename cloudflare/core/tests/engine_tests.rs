@@ -435,7 +435,8 @@ fn test_pause_resume_leave_and_shape_strokes() {
         _ => panic!("expected snapshot"),
     };
     assert_eq!(after_leave.paused, None);
-    assert!(!after_leave.players[1].connected);
+    assert_eq!(after_leave.players.len(), 2);
+    assert!(after_leave.players[1].connected);
 }
 
 #[test]
