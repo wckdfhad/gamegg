@@ -250,7 +250,6 @@ impl RoomEngine {
                 conn_id: Some(conn_id as u64),
                 connected: true,
                 inactive: false,
-                disconnect_at: None,
             });
             self.room.sys_chat(
                 format!("{} created the room. Share code {} to invite friends!", name, self.room.code),
@@ -332,7 +331,6 @@ impl RoomEngine {
             conn_id: Some(conn_id as u64),
             connected: true,
             inactive: false,
-            disconnect_at: None,
         });
         self.room.sys_chat(format!("{} joined the party.", name), "party");
         Self::push_msg(

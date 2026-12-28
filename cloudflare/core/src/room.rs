@@ -20,7 +20,6 @@ pub struct Player {
     pub conn_id: Option<u64>,
     pub connected: bool,
     pub inactive: bool,
-    pub disconnect_at: Option<i64>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -90,7 +89,6 @@ pub struct Room {
     pub next_id: u32,
     pub game: Option<Game>,
     pub paused: Option<String>,
-    pub auto_paused: bool,
     pub remaining_ms: i64,
     pub phase_ms: i64,
     pub speed: f64,
@@ -112,7 +110,6 @@ impl Room {
             next_id: 0,
             game: None,
             paused: None,
-            auto_paused: false,
             remaining_ms: 0,
             phase_ms: 1,
             speed,
@@ -218,11 +215,10 @@ impl Room {
     }
 
     // ------------------------------------------------------------- connect
-    pub fn disconnect(&mut self, pid: u32, now: i64) {
+    pub fn disconnect(&mut self, pid: u32, _now: i64) {
         if let Some(pm) = self.player_mut(pid) {
             pm.connected = false;
             pm.conn_id = None;
-            pm.disconnect_at = Some(now);
         }
     }
 
@@ -230,7 +226,6 @@ impl Room {
         if let Some(pm) = self.player_mut(pid) {
             pm.connected = true;
             pm.inactive = false;
-            pm.disconnect_at = None;
         }
         self.dirty = true;
     }
@@ -298,7 +293,6 @@ impl Room {
         let ids: Vec<u32> = self.players.iter().map(|p| p.id).collect();
         let names = self.names_map();
         self.paused = None;
-        self.auto_paused = false;
         self.sync_seq = u32::MAX;
         self.last_tick_ms = now;
         match self.mode.as_str() {
@@ -410,7 +404,6 @@ impl Room {
                 } else {
                     self.paused = None;
                 }
-                self.auto_paused = false;
                 self.last_tick_ms = now;
                 self.dirty = true;
                 Ok(())
@@ -427,7 +420,6 @@ impl Room {
                 }
                 self.game = None;
                 self.paused = None;
-                self.auto_paused = false;
                 self.remaining_ms = 0;
                 self.phase_ms = 1;
                 self.players.retain(|p| p.is_bot || p.connected);
@@ -834,7 +826,6 @@ impl Room {
         let over = self.game_finished();
         if over {
             self.paused = None;
-            self.auto_paused = false;
             self.phase_ms = 0;
             self.remaining_ms = IDLE_MS;
         }

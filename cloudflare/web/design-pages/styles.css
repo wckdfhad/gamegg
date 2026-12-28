@@ -783,9 +783,6 @@ textarea {
   background: var(--panel2);
   border: 1px solid rgba(75,96,127, 0.35);
 }
-.player-row.is-offline {
-  opacity: 0.6;
-}
 .player-info {
   flex: 1;
   min-width: 0;
